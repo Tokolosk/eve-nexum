@@ -304,6 +304,9 @@ export interface WormholeMap {
   /** Lazy-removal maps only: hours an expired connection lingers before the
    *  lifetime sweep severs it and drops its backing sigs. Default 0.5 (30 min). */
   collapseGraceHours?: number;
+  /** Gate links whose nearer end is `jumps` or more hops from home expire once
+   *  unused for `hours` (the server's sweep). Null/absent = off. */
+  gateExpiry?: { jumps: number; hours: number } | null;
   /** Per-map bookmark-name format override. When set (non-empty), every user on
    *  this map copies bookmarks in this format; when null/absent, each user falls
    *  back to their own nexum.sig.bookmarkFormat global setting. */
@@ -315,6 +318,9 @@ export interface WormholeMap {
   /** Number the chain from home ("L+1"): systems get a number on the first
    *  jump in, and hole bookmarks start with it. utils/chainNumber.ts. */
   chainNumbering?: boolean;
+  /** The map's own colour theme, seen by everyone on it (utils/themes.ts
+   *  setMapTheme). Null/absent = each pilot's own theme. */
+  theme?: { name: string; seeds: { primary: string; highlight: string; bg: string; accent: string } } | null;
   /** Present when the map has an active or expired share link. The token
    *  itself is in shareToken; shareExpiresAt is the cutoff. The owner UI
    *  treats an expired token as "no link" — regenerate to share again.

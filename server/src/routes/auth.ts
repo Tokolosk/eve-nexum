@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import { db } from '../db.js';
 import { config } from '../config.js';
-import { WALLET_SCOPE } from '../services/iskDonations.js';
+import { WALLET_SCOPE, pollDonations } from '../services/iskDonations.js';
 import { encryptToken } from '../utils/tokenCrypto.js';
 import { verifyEveAccessToken } from '../utils/eveJwt.js';
 import { createLogger } from '../utils/logger.js';
@@ -17,6 +17,8 @@ import { seedDemoMap } from '../services/demoMap.js';
 import { settingsSiblings, shareableEntries, setShareSettings } from '../services/sharedSettings.js';
 import { publishToUsers } from '../services/userEvents.js';
 import { applyPrefsToNewUser, orgScopeFor, readDefaults, resolveReadScope } from '../services/uiDefaults.js';
+import { readOrgTheme, type OrgThemeSeeds } from '../services/orgTheme.js';
+import type { OrgScope } from '../services/flagPresets.js';
 
 const log = createLogger('auth');
 
@@ -163,7 +165,10 @@ async function completeWalletReaderAuth(code: string, res: Response): Promise<vo
     },
     body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: CALLBACK_URL }),
   });
-  if (!tokenRes.ok) { res.redirect(`${FRONTEND_URL}/admin?wallet_error=token_exchange`); return; }
+  if (!tokenRes.ok) {
+    log.warn(`Wallet reader: code exchange refused (${tokenRes.status})`);
+    res.redirect(`${FRONTEND_URL}/admin?wallet_error=token_exchange`); return;
+  }
 
   const tokens = await tokenRes.json() as { access_token: string; refresh_token: string };
   let claims: { sub: string; name?: string; scp?: string | string[] };
@@ -175,11 +180,13 @@ async function completeWalletReaderAuth(code: string, res: Response): Promise<vo
 
   const characterId = parseInt(claims.sub.split(':')[2], 10);
   if (characterId !== config.iskMaps.readerCharId) {
+    log.warn(`Wallet reader: signed in as ${characterId}, but the reader is ${config.iskMaps.readerCharId}`);
     res.redirect(`${FRONTEND_URL}/admin?wallet_error=wrong_character`);
     return;
   }
   const scopes = Array.isArray(claims.scp) ? claims.scp : (claims.scp ? [claims.scp] : []);
   if (!scopes.includes(WALLET_SCOPE)) {
+    log.warn('Wallet reader: the wallet scope was not granted');
     res.redirect(`${FRONTEND_URL}/admin?wallet_error=missing_scope`);
     return;
   }
@@ -197,6 +204,9 @@ async function completeWalletReaderAuth(code: string, res: Response): Promise<vo
            last_error = NULL`,
     [characterId, claims.name ?? '', encryptToken(tokens.refresh_token), scopes.join(' ')],
   );
+  // Check the wallet now rather than at the next poll, so the admin page
+  // shows straight away whether the new token works.
+  await pollDonations().catch(() => { /* recorded on the reader row */ });
   res.redirect(`${FRONTEND_URL}/admin?wallet=connected`);
 }
 
@@ -610,9 +620,32 @@ authRouter.post('/remove-character', async (req, res) => {
 // they're public in EVE, and returning them grants nothing (login is still
 // checked against the character's live affiliation). Empty on an open
 // deployment, which shows no logos.
-authRouter.get('/org', (_req, res) => {
-  res.json({ corpIds: config.corpIds, allianceIds: config.allianceIds });
+//
+// Also the org's colour theme (services/orgTheme.ts) for the landing page to
+// wear: the first alliance's that has one on an alliance install, else the
+// first corp's. Four colours and a name, nothing private.
+authRouter.get('/org', async (_req, res) => {
+  let theme: { scope: 'corp' | 'alliance'; name: string; seeds: OrgThemeSeeds } | null = null;
+  try {
+    theme = await installTheme();
+  } catch (err) {
+    // The logos matter more than the colours: answer without a theme.
+    log.error('org theme read failed:', err);
+  }
+  res.json({ corpIds: config.corpIds, allianceIds: config.allianceIds, theme });
 });
+
+async function installTheme(): Promise<{ scope: 'corp' | 'alliance'; name: string; seeds: OrgThemeSeeds } | null> {
+  const scopes: OrgScope[] = [
+    ...(config.allianceMode ? config.allianceIds.map((id): OrgScope => ({ kind: 'alliance', id })) : []),
+    ...(config.corpMode ? config.corpIds.map((id): OrgScope => ({ kind: 'corp', id })) : []),
+  ];
+  for (const scope of scopes) {
+    const t = await readOrgTheme(scope);
+    if (t) return { scope: scope.kind, name: t.name, seeds: t.seeds };
+  }
+  return null;
+}
 
 // GET /auth/me
 /** The languages the app ships (web/src/i18n). */
@@ -728,8 +761,18 @@ authRouter.get('/me', async (req, res) => {
   // cache has no invalidation, so a changed default would never reach anyone
   // already logged in.
   let orgDefaultSettings: Record<string, unknown> = {};
+  let orgTheme: { scope: 'corp' | 'alliance'; name: string; seeds: OrgThemeSeeds } | null = null;
   try {
-    orgDefaultSettings = (await readDefaults(resolveReadScope(req))).settings;
+    const scope = resolveReadScope(req);
+    const [defaults, theme] = await Promise.all([readDefaults(scope), readOrgTheme(scope)]);
+    orgDefaultSettings = defaults.settings;
+    // The org's colour theme is the starting theme for anyone who hasn't
+    // picked one, ahead of any theme in the captured layout: 'org' is the
+    // theme setting's value for it (web utils/themes.ts).
+    if (scope && theme) {
+      orgTheme = { scope: scope.kind, name: theme.name, seeds: theme.seeds };
+      orgDefaultSettings = { ...orgDefaultSettings, 'nexum.theme': 'org' };
+    }
   } catch (err) {
     // Never block sign-in on this: no defaults just means everyone starts from
     // the shipped ones.
@@ -779,6 +822,8 @@ authRouter.get('/me', async (req, res) => {
       // because an untouched NOT NULL column is indistinguishable from a chosen
       // one.
       orgDefaults: orgDefaultSettings,
+      // The org's colour theme, or null (services/orgTheme.ts).
+      orgTheme,
     },
   });
 });
@@ -992,6 +1037,8 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.theme',
   'nexum.customThemes',
   'nexum.themeIntensity',
+  'nexum.seasonal',
+  'nexum.mapThemes',
   'nexum.map.bgColor',
   'nexum.map.gridColor',
   'nexum.map.showGrid',

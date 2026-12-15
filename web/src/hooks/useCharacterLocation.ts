@@ -18,6 +18,10 @@ export interface CharacterLocationSystem {
   statics:     string[];
   regionName:  string | null;
   npcType:     string | null;
+  /** Which way across New Eden a K-space system lies; null otherwise. */
+  bearing?:    number | null;
+  /** Its spot on the star map (K-space only). */
+  star?:       { x: number; y: number } | null;
 }
 
 export interface CharacterShip {

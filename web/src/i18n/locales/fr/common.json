@@ -474,7 +474,15 @@
       "colCharacter": "ID du personnage",
       "colAmount": "Montant",
       "assign": "Attribuer",
-      "assignPlaceholder": "ID du personnage"
+      "assignPlaceholder": "ID du personnage",
+      "outcome": {
+        "connected": "Lecteur de portefeuille connecté.",
+        "wrong_character": "Non connecté : EVE vous a connecté avec un autre personnage que le lecteur de portefeuille défini pour ce serveur. Reconnectez-vous et choisissez le personnage lecteur sur la page de connexion d'EVE.",
+        "missing_scope": "Non connecté : l'autorisation du portefeuille de corporation n'a pas été accordée. Reconnectez-vous en la laissant cochée.",
+        "token_exchange": "Non connecté : EVE n'a pas accepté la connexion. Réessayez dans une minute.",
+        "not_configured": "Non connecté : l'ISK pour des cartes n'est pas configuré sur ce serveur.",
+        "unknown": "Non connecté : une erreur est survenue. Réessayez."
+      }
     },
     "flags": {
       "title": "Modèles de marqueur",
@@ -525,6 +533,18 @@
       "add": "Ajouter une image…",
       "working": "En cours…",
       "count": "{{n}} sur {{max}}"
+    },
+    "orgTheme": {
+      "title": "Thème de couleurs",
+      "hintCorp": "Le thème de couleurs avec lequel chaque membre de votre corporation démarre. Ils peuvent toujours en choisir un autre dans Paramètres > Apparence, et y revenir à celui-ci. Pendant les fêtes, le thème saisonnier démarre désactivé pour eux, pour garder vos couleurs.",
+      "hintAlliance": "Le thème de couleurs avec lequel chaque membre de votre alliance démarre. Ils peuvent toujours en choisir un autre dans Paramètres > Apparence, et y revenir à celui-ci. Pendant les fêtes, le thème saisonnier démarre désactivé pour eux, pour garder vos couleurs.",
+      "none": "Aucun thème d'organisation : les membres démarrent avec les couleurs par défaut.",
+      "untitled": "Thème sans nom",
+      "pickFirst": "Vous utilisez les couleurs par défaut. Choisissez d'abord un thème, ou créez le vôtre, dans Paramètres > Apparence, puis utilisez-le ici.",
+      "useMine": "Utiliser mon thème actuel pour tout le monde",
+      "clear": "Retirer le thème",
+      "loadFailed": "Impossible de charger le thème.",
+      "saveFailed": "Impossible d'enregistrer le thème."
     }
   },
   "anomType": {
@@ -958,7 +978,14 @@
     "holes": "Trous de ver",
     "undivedWh": "Inexploré",
     "wormholeTip": "Systèmes avec une signature de trou de ver, scannée ou non, franchie ou non",
-    "undivedWhTip": "Systèmes avec un trou que personne n'a encore franchi"
+    "undivedWhTip": "Systèmes avec un trou que personne n'a encore franchi",
+    "space": {
+      "label": "Afficher",
+      "all": "Tout",
+      "j": "Espace J",
+      "k": "Espace K",
+      "hint": "Estompe l'autre côté pour vous concentrer sur un seul. Les liens entre les deux restent visibles. Pour vous seul, jusqu'au rechargement."
+    }
   },
   "copyMap": {
     "title": "Copier la carte",
@@ -1091,7 +1118,8 @@
     "importSystems": "Importer des systèmes…",
     "routeFromHere": "Itinéraire depuis ici",
     "stopRouteFromHere": "Ne plus calculer depuis ici",
-    "routeToHere": "Itinéraire jusqu'ici"
+    "routeToHere": "Itinéraire jusqu'ici",
+    "tidySelected": "Ranger les {{count}} sélectionnés"
   },
   "customIntel": {
     "title": "Intel personnalisée",
@@ -2061,6 +2089,7 @@
     "routeLinks": "Faire contourner les systèmes aux liens",
     "seasonal": "Thème saisonnier",
     "seasonalHint": "Pendant les fêtes : de la neige sur la carte et des couleurs festives à la place de votre thème de couleurs. Désactivé au départ si vous avez choisi votre propre thème.",
+    "seasonalHintHalloween": "Autour d'Halloween : des chauves-souris sur la carte, des toiles d'araignée sur certains systèmes et des couleurs effrayantes, à la place de votre thème de couleurs. Désactivé au départ si vous avez choisi votre propre thème.",
     "seasonalThemeNote": "Le thème saisonnier est activé : ses couleurs festives s'affichent à la place de ce thème. Désactivez « Thème saisonnier » ci-dessous pour le voir.",
     "confirmKeyDelete": "Confirmer la suppression par Suppr/Retour arrière",
     "confirmations": "Confirmations",
@@ -2438,7 +2467,30 @@
     "mapLayoutPilot": "Réglage de chaque pilote",
     "mapLayoutHint": "Comment les nouveaux systèmes sont placés sur cette carte, pour tous. Sinon, le réglage de chaque pilote s'applique.",
     "autoRedraw": "Redessiner après chaque saut",
-    "placementOverridden": "Cette carte a sa propre disposition, qui y remplace la vôtre."
+    "placementOverridden": "Cette carte a sa propre disposition, qui y remplace la vôtre.",
+    "orgTheme": {
+      "corp": "Thème de la corpo",
+      "corpNamed": "Thème de la corpo : {{name}}",
+      "alliance": "Thème de l'alliance",
+      "allianceNamed": "Thème de l'alliance : {{name}}"
+    },
+    "mapTheme": {
+      "label": "Couleurs de la carte",
+      "none": "Aucune (le thème de chacun)",
+      "hint": "Tous ceux qui ouvrent cette carte voient ces couleurs à la place de leur thème, pour distinguer facilement les cartes.",
+      "hintOff": "Tous ceux qui ouvrent cette carte voient ces couleurs à la place de leur thème. Vous avez désactivé les couleurs de carte dans Apparence, donc pas vous.",
+      "toggle": "Afficher les couleurs de carte",
+      "toggleHint": "Une carte peut avoir ses propres couleurs (dans ses paramètres) pour distinguer les cartes. Désactivez pour toujours voir votre propre thème.",
+      "pickerNote": "Cette carte a ses propres couleurs ; votre thème s'affiche sur les cartes qui n'en ont pas."
+    },
+    "gateExpiry": {
+      "label": "Faire expirer les liens de portail éloignés",
+      "off": "Désactivé",
+      "jumps_one": "{{count}} saut ou plus de la base",
+      "jumps_other": "{{count}} sauts ou plus de la base",
+      "unused": "Une fois inutilisés depuis",
+      "hint": "Les liens de portail n'expirent pas comme les trous de ver, donc les routes parcourues loin de la base s'accumulent. Activé, les liens de portail aussi éloignés sont retirés quand personne ne les a empruntés depuis un moment, avec les systèmes qu'ils laissent sans connexion. La base et les systèmes verrouillés ou conservés restent. Nécessite un système de base."
+    }
   },
   "mass": {
     "billionKg": "{{value}} Md kg",

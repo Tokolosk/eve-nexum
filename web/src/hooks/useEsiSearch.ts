@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { rememberStar } from '../utils/starPositions';
 import { api } from '../api/client';
 import { CLASS_LABELS } from '../data/wormholes';
 import type { SystemClass } from '../types';
@@ -31,10 +32,16 @@ export interface SystemDetail extends SystemSearchResult {
   statics: string[];
   regionName?: string;
   npcType?: string;
+  /** Which way across New Eden a K-space system lies; null otherwise. */
+  bearing?: number | null;
+  /** Its spot on the star map (K-space only). */
+  star?: { x: number; y: number } | null;
 }
 
 export async function fetchSystemDetail(id: number): Promise<SystemDetail> {
-  return api<SystemDetail>(`/api/systems/${id}`);
+  const d = await api<SystemDetail>(`/api/systems/${id}`);
+  rememberStar(id, d.star);
+  return d;
 }
 
 export function useEsiSearch(query: string, debounceMs = 300) {

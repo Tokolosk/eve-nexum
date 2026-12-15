@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { inSpaceView } from '../../utils/spaceView';
 import { routeTo } from '../../utils/routePlannerTarget';
 import { useTranslation } from 'react-i18next';
 import {
@@ -47,6 +48,7 @@ import {
   CrosshairIcon,
   PushPinIcon,
   NavigationArrowIcon,
+  MapTrifoldIcon,
 } from '../../icons';
 import { PREDEFINED_LABELS } from '../../data/labels';
 
@@ -60,6 +62,8 @@ const KSPACE_CLASSES = new Set<string>(['HS', 'LS', 'NS']);
 type AdjacentSystem = {
   eveSystemId: number; name: string; security: number | null;
   systemClass: string; regionName: string | null;
+  /** Which way it lies from the system asked about, on the star map. */
+  bearing?: number | null;
 };
 import { CustomLabelDialog } from '../ui/CustomLabelDialog';
 import { PromptModal } from '../ui/PromptModal';
@@ -71,7 +75,7 @@ import { truesecColor } from '../../utils/truesec';
 import { readUserSetting } from '../../hooks/useUserSetting';
 import { linkEndSigs, LINK_SIG_IDS_KEY } from '../../utils/linkSigIds';
 import { CONFIRM_KEY_DELETE_KEY } from '../../utils/confirmPref';
-import { findFreePosition, normalizePlacement, PLACEMENT_GAP, readPlacementPattern } from '../../hooks/useLocationTracking';
+import { findFreePosition, placementBearing, normalizePlacement, PLACEMENT_GAP, readPlacementPattern } from '../../hooks/useLocationTracking';
 import { CLASS_COLORS } from '../../data/wormholes';
 import { cssVarToHex } from '../../utils/cssVar';
 import { useJumpRangeStore } from '../../store/jumpRangeStore';
@@ -116,6 +120,7 @@ import { useLinkRouting } from '../../hooks/useLinkRouting';
 import { ROUTE_LINKS_KEY } from '../../utils/linkRouting';
 import { useSeason } from '../../utils/seasonal';
 import { Snowfall } from './Snowfall';
+import { Bats } from './Bats';
 
 // Shared empties for the heatmap / sightings contexts: a fresh Map each render
 // would change the context value and re-render every system node.
@@ -221,6 +226,7 @@ export function MapCanvas() {
   useWatchlistAlerts();
   useExitAlerts();
   const systems              = useMapStore((s) => s.map.systems);
+  const spaceView            = useMapStore((s) => s.spaceView);
   // Systems your own watchlist names (entries that match by name only), which
   // the cleanup actions leave alone.
   const [watchEntries]       = useWatchlist();
@@ -1029,12 +1035,16 @@ export function MapCanvas() {
       }
       // While a saved chain is hovered, dim every edge that isn't on its route.
       const routeConns = routeHighlight ? new Set(routeHighlight.connectionIds) : null;
+      // J-space / K-space view: a link fades when both its ends do.
+      const outOfView = spaceView === 'all' ? null
+        : new Set(systems.filter((s) => !inSpaceView(s.systemClass, spaceView)).map((s) => s.id));
       return connections.map((c) => {
         const ov = dragHandles.get(c.id);
         const key = c.sourceId < c.targetId ? `${c.sourceId}|${c.targetId}` : `${c.targetId}|${c.sourceId}`;
         const group = pairGroups.get(key)!;
         const inRoute = !!routeConns && routeConns.has(c.id);
         const dimmed = !!routeConns && !inRoute;
+        const spaceOut = !!outOfView && outOfView.has(c.sourceId) && outOfView.has(c.targetId);
         return {
           id: c.id,
           source: c.sourceId,
@@ -1045,7 +1055,7 @@ export function MapCanvas() {
           // Lift highlighted edges above the rest so the traced link sits on top.
           zIndex: c.id === selectedConnectionId ? 11 : inRoute ? 10 : 0,
           data: {
-            ...c, edgeStyle, connectionThickness, highlighted: inRoute, dimmed,
+            ...c, edgeStyle, connectionThickness, highlighted: inRoute, dimmed, spaceOut,
             parallelIndex: group.indexOf(c.id), parallelCount: group.length,
             endSigs: linkSigIds ? linkEndSigs(c, systemNames, whSigsBySystem) : null,
           } as unknown as Record<string, unknown>,
@@ -1053,7 +1063,7 @@ export function MapCanvas() {
         };
       });
     },
-    [connections, systemNames, whSigsBySystem, linkSigIds, selectedConnectionId, edgeStyle, connectionThickness, dragHandles, routeHighlight],
+    [connections, systemNames, whSigsBySystem, linkSigIds, selectedConnectionId, edgeStyle, connectionThickness, dragHandles, routeHighlight, spaceView, systems],
   );
 
   // Layer the hover highlight on top of the base edges. Only edges touching the
@@ -1689,6 +1699,21 @@ export function MapCanvas() {
           icon: <CheckIcon size={16} weight="regular" />,
           action: () => selectedNodes.forEach((n) => updateSystem(n.id, { status: 'cleared' })),
         },
+        {
+          // Tidy layout for just these: their real New Eden shape, where they
+          // are now; everything else stays put.
+          label: t("ctxMenu.tidySelected", { count: selectedNodes.length }),
+          icon: <MapTrifoldIcon size={16} weight="regular" color="#5a9af8" />,
+          action: () => {
+            const mapId = useMapStore.getState().activeMapId;
+            if (!mapId) return;
+            api<{ repositioned: number }>(`/api/maps/${mapId}/geographic-layout`, {
+              method: 'POST', body: JSON.stringify({ systemIds: selectedNodes.map((n) => n.id) }),
+            })
+              .then((r) => toast.success(t('mapSidebar.tidyLayoutDone', { n: r.repositioned })))
+              .catch(() => toast.error(t('mapSidebar.tidyLayoutFailed')));
+          },
+        },
       ] : [];
 
       // Draw a connection by picking two systems instead of dragging between
@@ -1930,7 +1955,9 @@ export function MapCanvas() {
         // `systems` each call means successive adds don't overlap each other.
         const cell = getPlacementCell();
         const direction = normalizePlacement(readUserSetting<string>('nexum.map.placement', 'east'));
-        const pos = findFreePosition(src.position, systems, cell.w || 220, cell.h || 120, PLACEMENT_GAP, direction, snapToGrid, readPlacementPattern());
+        // On the side of the source it lies on the star map, so a run of
+        // gates comes out in its real shape.
+        const pos = findFreePosition(src.position, systems, cell.w || 220, cell.h || 120, PLACEMENT_GAP, direction, snapToGrid, readPlacementPattern(), adj.bearing ?? null);
         const newId = addSystem(adj.name, adj.systemClass as SystemClass, pos, {
           eveSystemId: adj.eveSystemId,
           regionName:  adj.regionName,
@@ -2227,6 +2254,7 @@ export function MapCanvas() {
       >
         {/* Snow behind the systems in the Christmas season (utils/seasonal.ts). */}
         {season === 'christmas' && <Snowfall />}
+        {season === 'halloween' && <Bats />}
         {showGrid && <Background
           variant={gridLines ? BackgroundVariant.Lines : BackgroundVariant.Dots}
           gap={snapToGrid ? 20 : 24}
@@ -2329,6 +2357,16 @@ export function MapCanvas() {
               (opts.eveSystemId != null && sy.eveSystemId === opts.eveSystemId)
               || sy.name.toLowerCase() === name.toLowerCase());
             if (existing?.id === connectAdd.nodeId) return;   // itself
+
+            // A K-space system goes on the side it really lies (out of a
+            // wormhole: across New Eden; from K-space: from the source on
+            // the star map); the slot was picked before the system was known.
+            const bearing = placementBearing(src, opts);
+            if (!existing && bearing != null) {
+              const cell = getPlacementCell();
+              const direction = normalizePlacement(readUserSetting<string>('nexum.map.placement', 'east'));
+              pos = findFreePosition(src.position, systems, cell.w || 220, cell.h || 120, PLACEMENT_GAP, direction, snapToGrid, readPlacementPattern(), bearing);
+            }
 
             const targetId  = existing ? existing.id : addSystem(name, cls, pos, opts);
             const targetPos = existing ? existing.position : pos;
