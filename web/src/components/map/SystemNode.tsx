@@ -1,5 +1,5 @@
 import type { Side } from './edgeUtils';
-import { SnowCap } from './SnowCap';
+import { SeasonDecor } from './SeasonDecor';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Handle, Position, useConnection } from '@xyflow/react';
@@ -48,6 +48,7 @@ import { resolveIntelColor, resolveIntelLabel } from '../../utils/intelColors';
 import { useWatchlist } from '../../hooks/useWatchlist';
 import { matchSystem } from '../../utils/watchMatch';
 import { contentFilterActive, systemMatchesContent } from '../../utils/contentMatch';
+import { inSpaceView } from '../../utils/spaceView';
 import { watchMarker } from '../../data/watchMarkers';
 import { useHeatmap } from '../../context/HeatmapContext';
 import { useShareMode } from '../../context/ShareModeContext';
@@ -254,7 +255,9 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
     () => filterOn && systemMatchesContent(sysContent, contentFilter, (undivedHoles?.length ?? 0) > 0),
     [filterOn, sysContent, contentFilter, undivedHoles],
   );
-  const filteredOut     = filterOn && !contentMatch;
+  // J-space / K-space view (Content filter section): the other side fades too.
+  const spaceView       = useMapStore((s) => s.spaceView);
+  const filteredOut     = (filterOn && !contentMatch) || !inSpaceView(sys.systemClass, spaceView);
 
   // Tooltip label: dedupe by scout system name (Thera / Turnur). Multiple
   // connections from the same scout are summarised, mixed scouts are listed.
@@ -368,7 +371,7 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
     >
       {showHome && <span className="system-node__home-shape" aria-hidden><span /></span>}
       {/* Seasonal snow (utils/seasonal.ts); only shown in season (seasonal.css). */}
-      <SnowCap id={sys.id} />
+      <SeasonDecor id={sys.id} />
       {/* Label pills, anchored just above the node's top-left (absolutely
           positioned so they sit outside the node body). Predefined coloured
           pills first, then custom text / icon pills. */}

@@ -474,7 +474,15 @@
       "colCharacter": "ID de personaje",
       "colAmount": "Cantidad",
       "assign": "Asignar",
-      "assignPlaceholder": "ID de personaje"
+      "assignPlaceholder": "ID de personaje",
+      "outcome": {
+        "connected": "Lector de cartera conectado.",
+        "wrong_character": "No conectado: EVE te inició sesión con un personaje distinto del lector de cartera configurado en este servidor. Vuelve a conectar y elige el personaje lector en la página de inicio de sesión de EVE.",
+        "missing_scope": "No conectado: no se concedió el permiso de la cartera de la corporación. Vuelve a conectar y déjalo marcado.",
+        "token_exchange": "No conectado: EVE no aceptó el inicio de sesión. Inténtalo de nuevo en un minuto.",
+        "not_configured": "No conectado: ISK por mapas no está configurado en este servidor.",
+        "unknown": "No conectado: algo salió mal. Inténtalo de nuevo."
+      }
     },
     "flags": {
       "title": "Plantillas de marca",
@@ -525,6 +533,18 @@
       "add": "Añadir imagen…",
       "working": "Procesando…",
       "count": "{{n}} de {{max}}"
+    },
+    "orgTheme": {
+      "title": "Tema de colores",
+      "hintCorp": "El tema de colores con el que empieza cada miembro de tu corporación. Pueden elegir otro en Ajustes > Apariencia y volver a este desde allí. Durante las fiestas, el tema de temporada empieza desactivado para ellos, para que se mantengan vuestros colores.",
+      "hintAlliance": "El tema de colores con el que empieza cada miembro de tu alianza. Pueden elegir otro en Ajustes > Apariencia y volver a este desde allí. Durante las fiestas, el tema de temporada empieza desactivado para ellos, para que se mantengan vuestros colores.",
+      "none": "Sin tema de la organización: los miembros empiezan con los colores por defecto.",
+      "untitled": "Tema sin nombre",
+      "pickFirst": "Usas los colores por defecto. Elige primero un tema, o crea el tuyo, en Ajustes > Apariencia, y luego úsalo aquí.",
+      "useMine": "Usar mi tema actual para todos",
+      "clear": "Quitar el tema",
+      "loadFailed": "No se pudo cargar el tema.",
+      "saveFailed": "No se pudo guardar el tema."
     }
   },
   "anomType": {
@@ -958,7 +978,14 @@
     "holes": "Agujeros de gusano",
     "undivedWh": "Inexplorado",
     "wormholeTip": "Sistemas con alguna firma de agujero de gusano, escaneada o no, cruzada o no",
-    "undivedWhTip": "Sistemas con un agujero que nadie ha cruzado todavía"
+    "undivedWhTip": "Sistemas con un agujero que nadie ha cruzado todavía",
+    "space": {
+      "label": "Mostrar",
+      "all": "Todo",
+      "j": "Espacio J",
+      "k": "Espacio K",
+      "hint": "Atenúa el otro lado para centrarte en uno. Los enlaces entre ambos siguen visibles. Solo para ti, hasta que recargues."
+    }
   },
   "copyMap": {
     "title": "Copiar mapa",
@@ -1091,7 +1118,8 @@
     "importSystems": "Importar sistemas…",
     "routeFromHere": "Ruta desde aquí",
     "stopRouteFromHere": "Dejar de calcular desde aquí",
-    "routeToHere": "Ruta hasta aquí"
+    "routeToHere": "Ruta hasta aquí",
+    "tidySelected": "Ordenar {{count}} seleccionados"
   },
   "customIntel": {
     "title": "Intel personalizada",
@@ -2061,6 +2089,7 @@
     "routeLinks": "Rodear sistemas con los enlaces",
     "seasonal": "Tema de temporada",
     "seasonalHint": "Durante las fiestas: nieve en el mapa y colores festivos en lugar de tu tema de colores. Empieza desactivado si elegiste tu propio tema de colores.",
+    "seasonalHintHalloween": "En Halloween: murciélagos sobre el mapa, telarañas en algunos sistemas y colores tenebrosos, en lugar de tu tema de colores. Empieza desactivado si elegiste tu propio tema de colores.",
     "seasonalThemeNote": "El tema de temporada está activado, así que se muestran sus colores festivos en lugar de este tema. Desactiva «Tema de temporada» abajo para verlo.",
     "confirmKeyDelete": "Confirmar al eliminar con Supr/Retroceso",
     "confirmations": "Confirmaciones",
@@ -2438,7 +2467,30 @@
     "mapLayoutPilot": "Ajuste de cada piloto",
     "mapLayoutHint": "Cómo se colocan los sistemas nuevos en este mapa, para todos. Si no, se usa el ajuste de cada piloto.",
     "autoRedraw": "Redibujar tras cada salto",
-    "placementOverridden": "Este mapa tiene su propio diseño, que allí sustituye al tuyo."
+    "placementOverridden": "Este mapa tiene su propio diseño, que allí sustituye al tuyo.",
+    "orgTheme": {
+      "corp": "Tema de la corporación",
+      "corpNamed": "Tema de la corporación: {{name}}",
+      "alliance": "Tema de la alianza",
+      "allianceNamed": "Tema de la alianza: {{name}}"
+    },
+    "mapTheme": {
+      "label": "Colores del mapa",
+      "none": "Ninguno (el tema de cada uno)",
+      "hint": "Todos en este mapa ven estos colores en lugar de su propio tema, para distinguir fácilmente los mapas.",
+      "hintOff": "Todos en este mapa ven estos colores en lugar de su propio tema. Tienes los colores de mapa desactivados en Apariencia, así que tú no.",
+      "toggle": "Mostrar colores de mapa",
+      "toggleHint": "Un mapa puede tener sus propios colores (en sus ajustes) para distinguir los mapas. Desactívalo para ver siempre tu propio tema.",
+      "pickerNote": "Este mapa tiene sus propios colores; tu tema se ve en los mapas que no los tienen."
+    },
+    "gateExpiry": {
+      "label": "Caducar enlaces de portal lejanos",
+      "off": "Desactivado",
+      "jumps_one": "{{count}} salto o más desde la base",
+      "jumps_other": "{{count}} saltos o más desde la base",
+      "unused": "Tras no usarse durante",
+      "hint": "Los enlaces de portal no caducan como los agujeros de gusano, así que las rutas voladas lejos de la base se acumulan. Activado, los enlaces de portal así de lejos se quitan cuando nadie los ha saltado en un tiempo, junto con los sistemas que queden sin conexión. La base y los sistemas bloqueados o conservados se quedan. Requiere un sistema base."
+    }
   },
   "mass": {
     "billionKg": "{{value}} mil M kg",

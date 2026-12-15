@@ -474,7 +474,15 @@
       "colCharacter": "Character ID",
       "colAmount": "Amount",
       "assign": "Assign",
-      "assignPlaceholder": "Character ID"
+      "assignPlaceholder": "Character ID",
+      "outcome": {
+        "connected": "Wallet reader connected.",
+        "wrong_character": "Not connected: EVE signed you in as a different character from the wallet reader set for this server. Reconnect and pick the reader character on EVE's sign-in page.",
+        "missing_scope": "Not connected: the corporation wallet permission was not granted. Reconnect and leave it ticked.",
+        "token_exchange": "Not connected: EVE did not accept the sign-in. Try again in a minute.",
+        "not_configured": "Not connected: ISK for maps is not set up on this server.",
+        "unknown": "Not connected: something went wrong. Try again."
+      }
     },
     "flags": {
       "title": "Flag presets",
@@ -525,6 +533,18 @@
       "add": "Add picture…",
       "working": "Working…",
       "count": "{{n}} of {{max}}"
+    },
+    "orgTheme": {
+      "title": "Colour theme",
+      "hintCorp": "The colour theme every member of your corporation starts on. They can still pick another in Settings > Appearance, and come back to this one there. Over the holidays the seasonal theme starts off for them, so your colours stay.",
+      "hintAlliance": "The colour theme every member of your alliance starts on. They can still pick another in Settings > Appearance, and come back to this one there. Over the holidays the seasonal theme starts off for them, so your colours stay.",
+      "none": "No org theme: members start on the default colours.",
+      "untitled": "Untitled theme",
+      "pickFirst": "You're on the default colours. Pick a theme, or make your own, in Settings > Appearance first, then use it here.",
+      "useMine": "Use my current theme for everyone",
+      "clear": "Clear the theme",
+      "loadFailed": "Couldn't load the theme.",
+      "saveFailed": "Couldn't save the theme."
     }
   },
   "anomType": {
@@ -958,7 +978,14 @@
     "namePlaceholder": "Site name contains…",
     "matchCount_one": "{{count}} system matches",
     "matchCount_other": "{{count}} systems match",
-    "clear": "Clear filter"
+    "clear": "Clear filter",
+    "space": {
+      "label": "Show",
+      "all": "Everything",
+      "j": "J-space",
+      "k": "K-space",
+      "hint": "Fades the other side back so you can focus on one. Links between the two stay lit. Only for you, until you reload."
+    }
   },
   "copyMap": {
     "title": "Copy Map",
@@ -1091,7 +1118,8 @@
     "importSystems": "Import systems…",
     "routeFromHere": "Route from here",
     "stopRouteFromHere": "Stop routing from here",
-    "routeToHere": "Route to here"
+    "routeToHere": "Route to here",
+    "tidySelected": "Tidy {{count}} Selected"
   },
   "customIntel": {
     "title": "Custom Intel",
@@ -2061,6 +2089,7 @@
     "routeLinks": "Route links around systems",
     "seasonal": "Seasonal theme",
     "seasonalHint": "Over the holidays: snow on the map and festive colours, in place of your colour theme. Starts off if you picked your own colour theme.",
+    "seasonalHintHalloween": "Around Halloween: bats over the map, cobwebs on some systems and spooky colours, in place of your colour theme. Starts off if you picked your own colour theme.",
     "seasonalThemeNote": "The seasonal theme is on, so its festive colours are showing instead of this theme. Turn off Seasonal theme below to see it.",
     "confirmKeyDelete": "Confirm Delete/Backspace deletes",
     "confirmations": "Confirmations",
@@ -2438,7 +2467,30 @@
     "mapLayoutPilot": "Each pilot's own setting",
     "mapLayoutHint": "How new systems are placed on this map, for everyone on it. Each pilot's own setting unless set here.",
     "autoRedraw": "Auto-redraw after each jump",
-    "placementOverridden": "This map sets its own layout, which overrides yours there."
+    "placementOverridden": "This map sets its own layout, which overrides yours there.",
+    "orgTheme": {
+      "corp": "Corp theme",
+      "corpNamed": "Corp theme: {{name}}",
+      "alliance": "Alliance theme",
+      "allianceNamed": "Alliance theme: {{name}}"
+    },
+    "mapTheme": {
+      "label": "Map colours",
+      "none": "None (everyone's own theme)",
+      "hint": "Everyone on this map sees these colours instead of their own theme, so it is easy to tell which map is which.",
+      "hintOff": "Everyone on this map sees these colours instead of their own theme. You have map colours turned off in Appearance, so you won't.",
+      "toggle": "Show map colours",
+      "toggleHint": "A map can have its own colours, set in its map settings, so you can tell maps apart. Turn this off to always see your own theme.",
+      "pickerNote": "This map has its own colours, so your theme shows on maps without them."
+    },
+    "gateExpiry": {
+      "label": "Expire far gate links",
+      "off": "Off",
+      "jumps_one": "{{count}} jump or more from home",
+      "jumps_other": "{{count}} jumps or more from home",
+      "unused": "Once unused for",
+      "hint": "Gate links never expire like wormholes, so routes flown far from home pile up. With this on, gate links that far out are removed once nobody has jumped them for a while, along with any system they leave unconnected. Home, locked and kept systems stay. Needs a home system."
+    }
   },
   "mass": {
     "billionKg": "{{value}} B kg",

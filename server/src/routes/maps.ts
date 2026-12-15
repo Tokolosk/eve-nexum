@@ -47,6 +47,7 @@ import {
 } from '../services/mapWrite.js';
 import { reportPresence, removePresence } from '../services/presence.js';
 import { copyMap } from '../services/mapCopy.js';
+import { parseOrgTheme, type OrgThemeSeeds } from '../services/orgTheme.js';
 import { notifyDiscord, k162Embed, connectionEmbed, chainEmbed, kspaceExitEmbed, eolEmbed, theraEmbed } from '../services/discord.js';
 import { shortestRoutes } from '../services/routeGraph.js';
 import { whSizeForCode } from './wormholes.js';
@@ -3076,10 +3077,11 @@ const PLACEMENT_DIRECTIONS = new Set(['east', 'south', 'west', 'north']);
 // toggle merge-source eligibility (corp maps, full/admin only)
 mapsRouter.patch('/:mapId', async (req, res) => {
   const { mapId } = req.params;
-  const { name, locked, allowAsMergeSource, allowAsMergeDestination, lazyRemoveWormholes, collapseGraceHours, bookmarkFormat, siteBookmarkFormat, skipKspace, crossMapSync, chainNumbering, autoRedraw, placementPattern, placementDirection } = req.body as {
+  const { name, locked, allowAsMergeSource, allowAsMergeDestination, lazyRemoveWormholes, collapseGraceHours, bookmarkFormat, siteBookmarkFormat, skipKspace, crossMapSync, chainNumbering, autoRedraw, placementPattern, placementDirection, theme, gateExpiry } = req.body as {
     name?: string; locked?: boolean; allowAsMergeSource?: boolean; allowAsMergeDestination?: boolean;
     lazyRemoveWormholes?: boolean; collapseGraceHours?: number; bookmarkFormat?: string | null; siteBookmarkFormat?: string | null; skipKspace?: boolean;
     crossMapSync?: boolean; chainNumbering?: boolean; autoRedraw?: boolean; placementPattern?: string; placementDirection?: string;
+    theme?: unknown; gateExpiry?: unknown;
   };
 
   const access = await requireMapWrite(res, mapId, req);
@@ -3213,7 +3215,13 @@ mapsRouter.patch('/:mapId', async (req, res) => {
   // it once, then apply whichever field(s) were sent.
   // Chain numbers go into everyone's bookmarks, like the shared formats, so
   // the same people may switch them on and off.
-  if (bookmarkFormat !== undefined || siteBookmarkFormat !== undefined || chainNumbering !== undefined) {
+  // The map's colour theme is what everyone on it sees, so the same people
+  // as the shared formats may set it. null takes it off.
+  let normalizedTheme: { name: string; seeds: OrgThemeSeeds } | null | undefined;
+  // Gate links far from home expiring takes things off everyone's map, so the
+  // same people decide it. null turns it off.
+  let normalizedGateExpiry: { jumps: number; hours: number } | null | undefined;
+  if (bookmarkFormat !== undefined || siteBookmarkFormat !== undefined || chainNumbering !== undefined || theme !== undefined || gateExpiry !== undefined) {
     const role = req.session.role ?? 'readonly';
     if (access.accessKind === 'shared') {
       res.status(403).json({ error: 'Only the map owner can change the shared bookmark format' }); return;
@@ -3240,6 +3248,26 @@ mapsRouter.patch('/:mapId', async (req, res) => {
     if (chainNumbering !== undefined) {
       sets.push(`chain_numbering = $${vals.length + 1}`); vals.push(chainNumbering === true);
     }
+    if (theme !== undefined) {
+      normalizedTheme = theme === null ? null : parseOrgTheme(theme);
+      if (normalizedTheme === null && theme !== null) {
+        res.status(400).json({ error: 'theme must be null or { name, seeds: four #rrggbb colours }' }); return;
+      }
+      sets.push(`theme = $${vals.length + 1}`); vals.push(normalizedTheme === null ? null : JSON.stringify(normalizedTheme));
+    }
+    if (gateExpiry !== undefined) {
+      if (gateExpiry === null) normalizedGateExpiry = null;
+      else {
+        const g = gateExpiry as { jumps?: unknown; hours?: unknown };
+        const jumps = Number(g?.jumps), hours = Number(g?.hours);
+        if (!Number.isInteger(jumps) || jumps < 1 || jumps > 50 || !Number.isFinite(hours) || hours < 1 || hours > 168) {
+          res.status(400).json({ error: 'gateExpiry must be null or { jumps: 1-50, hours: 1-168 }' }); return;
+        }
+        normalizedGateExpiry = { jumps, hours };
+      }
+      sets.push(`gate_expire_jumps = $${vals.length + 1}`); vals.push(normalizedGateExpiry?.jumps ?? null);
+      sets.push(`gate_expire_hours = $${vals.length + 1}`); vals.push(normalizedGateExpiry?.hours ?? null);
+    }
   }
 
   if (sets.length === 1) { res.status(400).json({ error: 'Nothing to update' }); return; }
@@ -3263,6 +3291,8 @@ mapsRouter.patch('/:mapId', async (req, res) => {
       ...(normalizedBookmarkFmt !== undefined ? { bookmarkFormat: normalizedBookmarkFmt } : {}),
       ...(normalizedSiteBookmarkFmt !== undefined ? { siteBookmarkFormat: normalizedSiteBookmarkFmt } : {}),
       ...(chainNumbering !== undefined ? { chainNumbering: chainNumbering === true } : {}),
+      ...(normalizedTheme !== undefined ? { theme: normalizedTheme } : {}),
+      ...(normalizedGateExpiry !== undefined ? { gateExpiry: normalizedGateExpiry } : {}),
       ...(autoRedraw !== undefined ? { autoRedraw: autoRedraw === true } : {}),
       ...(placementPattern !== undefined ? { placementPattern } : {}),
       ...(placementDirection !== undefined ? { placementDirection } : {}),
@@ -3273,7 +3303,7 @@ mapsRouter.patch('/:mapId', async (req, res) => {
       siteBookmarkFormat: normalizedSiteBookmarkFmt, skipKspace, crossMapSync,
       chainNumbering: chainNumbering === undefined ? undefined : chainNumbering === true,
       autoRedraw: autoRedraw === undefined ? undefined : autoRedraw === true,
-      placementPattern, placementDirection,
+      placementPattern, placementDirection, theme: normalizedTheme, gateExpiry: normalizedGateExpiry,
     };
     const values = Object.fromEntries(Object.entries(settings).filter(([, v]) => v !== undefined));
     recordMapAudit(req, mapId, { action: 'map.update', targetId: mapId, details: { fields: Object.keys(values), values } });
@@ -4037,6 +4067,8 @@ async function optimizeConnectionHandles(
 // compactly onto the canvas; (3) drop wormhole / unresolved systems next to
 // whatever they connect to. Locked systems stay put and act as fixed anchors.
 // Nothing ever overlaps.
+// With { systemIds } it tidies just those: every other system stays where it
+// is (like a locked one), and the tidied group lands where it already was.
 mapsRouter.post('/:mapId/geographic-layout', async (req, res) => {
   const { mapId } = req.params;
   const access = await requireMapWrite(res, mapId, req);
@@ -4060,7 +4092,13 @@ mapsRouter.post('/:mapId/geographic-layout', async (req, res) => {
         [mapId],
       ),
     ]);
-    const sysRows = sysQ.rows;
+    // Only these systems, when given: the rest are held like locked ones.
+    const rawIds = (req.body as { systemIds?: unknown } | undefined)?.systemIds;
+    const only = Array.isArray(rawIds)
+      ? new Set(rawIds.filter((v): v is string => typeof v === 'string' && UUID_RE.test(v)))
+      : null;
+    if (only && only.size < 2) { res.status(400).json({ error: 'systemIds needs two or more systems' }); return; }
+    const sysRows = only ? sysQ.rows.map((r) => (only.has(r.id) ? r : { ...r, locked: true })) : sysQ.rows;
     if (sysRows.length < 2) { res.json({ ok: true, repositioned: 0 }); return; }
     // The de-overlap below is O(n^2) per sweep on the server's only thread;
     // same ceiling as untangle.
@@ -4165,6 +4203,16 @@ mapsRouter.post('/:mapId/geographic-layout', async (req, res) => {
       for (const p of bl.pos.values()) placed.set(p.id, { id: p.id, x: p.x + cx + MARGIN, y: p.y + cy + MARGIN });
       cx += bl.w + GAP; rowH = Math.max(rowH, bl.h);
     }
+    // Tidying a selection: put the laid-out regions where the selection was
+    // (its top-left corner), not at the map's top left.
+    if (only && placed.size) {
+      const was = sysRows.filter((r) => placed.has(r.id) && r.curX != null && r.curY != null);
+      if (was.length) {
+        const dx = Math.min(...was.map((r) => r.curX!)) - Math.min(...[...placed.values()].map((p) => p.x));
+        const dy = Math.min(...was.map((r) => r.curY!)) - Math.min(...[...placed.values()].map((p) => p.y));
+        for (const p of placed.values()) { p.x += dx; p.y += dy; }
+      }
+    }
     for (const p of lockedPos.values()) placed.set(p.id, p); // fixed reference points
 
     // Floating — place wormhole / unresolved systems by their connections,
@@ -4190,9 +4238,11 @@ mapsRouter.post('/:mapId/geographic-layout', async (req, res) => {
     // all) drops into a grid below everything so it's never lost off-canvas.
     const leftover = floating.filter((f) => !placed.has(f.id));
     if (leftover.length) {
-      const baseY = (placed.size ? Math.max(...[...placed.values()].map((p) => p.y)) : 0) + BOX_H + GAP;
+      const ref = only ? [...placed.values()].filter((p) => only.has(p.id)) : [...placed.values()];
+      const baseY = (ref.length ? Math.max(...ref.map((p) => p.y)) : 0) + BOX_H + GAP;
+      const baseX = only && ref.length ? Math.min(...ref.map((p) => p.x)) : MARGIN;
       const cols = Math.max(1, Math.ceil(Math.sqrt(leftover.length)));
-      leftover.forEach((f, k) => placed.set(f.id, { id: f.id, x: MARGIN + (k % cols) * BOX_W, y: baseY + Math.floor(k / cols) * BOX_H }));
+      leftover.forEach((f, k) => placed.set(f.id, { id: f.id, x: baseX + (k % cols) * BOX_W, y: baseY + Math.floor(k / cols) * BOX_H }));
     }
 
     // Final de-overlap over everything (locked stay fixed), then persist the

@@ -237,6 +237,11 @@ export async function migrate() {
     -- maps. 0.5 = 30 min. Editable from the map settings; also applied to the sig
     -- sweep so a hole's sig and connection disappear together.
     ALTER TABLE maps ADD COLUMN IF NOT EXISTS collapse_grace_hours DOUBLE PRECISION NOT NULL DEFAULT 0.5;
+    -- Gate links far from home expire (services/gateExpiry.ts): a link whose
+    -- nearer end is this many hops or more from home, unused for this many
+    -- hours. Both NULL (the default) = off.
+    ALTER TABLE maps ADD COLUMN IF NOT EXISTS gate_expire_jumps INTEGER;
+    ALTER TABLE maps ADD COLUMN IF NOT EXISTS gate_expire_hours DOUBLE PRECISION;
 
     -- Per-map bookmark-name format override. NULL (the default) means "no map
     -- policy" and each user falls back to their own nexum.sig.bookmarkFormat.
@@ -294,6 +299,25 @@ export async function migrate() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (scope_kind, scope_id)
     );
+
+    -- The org's colour theme (services/orgTheme.ts): four seed colours that
+    -- members who haven't picked a theme of their own get. Its own table, not
+    -- a column on org_ui_defaults, so capturing or clearing the default layout
+    -- leaves it alone.
+    CREATE TABLE IF NOT EXISTS org_themes (
+      scope_kind TEXT        NOT NULL CHECK (scope_kind IN ('corp', 'alliance')),
+      scope_id   INTEGER     NOT NULL,
+      name       TEXT        NOT NULL DEFAULT '',
+      seeds      JSONB       NOT NULL,
+      updated_by INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (scope_kind, scope_id)
+    );
+
+    -- A map's own colour theme ({name, seeds}, the same shape as an org
+    -- theme): everyone who opens the map sees it, so maps are easy to tell
+    -- apart. Null = the pilot's own theme.
+    ALTER TABLE maps ADD COLUMN IF NOT EXISTS theme JSONB;
 
     CREATE TABLE IF NOT EXISTS corp_flag_presets (
       corp_id    INTEGER     PRIMARY KEY,
