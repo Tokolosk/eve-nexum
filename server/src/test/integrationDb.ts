@@ -70,7 +70,14 @@ const SDE_DDL = `
     mass        NUMERIC,
     volume      NUMERIC,
     description TEXT,
-    published   BOOLEAN  NOT NULL DEFAULT false
+    published   BOOLEAN  NOT NULL DEFAULT false,
+    names       JSONB
+  );
+  CREATE TABLE IF NOT EXISTS item_dogma_attributes (
+    type_id      INTEGER NOT NULL,
+    attribute_id INTEGER NOT NULL,
+    value        NUMERIC NOT NULL,
+    PRIMARY KEY (type_id, attribute_id)
   );`;
 
 let ready: Promise<boolean> | null = null;
@@ -93,7 +100,7 @@ export function ensureIntegrationDb(): Promise<boolean> {
 }
 
 const TABLES = [
-  'solar_systems', 'map_regions', 'item_categories', 'item_groups', 'item_types', 'dscans', 'system_pvp_hours', 'recent_kills', 'system_activity',
+  'solar_systems', 'map_regions', 'item_categories', 'item_groups', 'item_types', 'item_dogma_attributes', 'dscans', 'system_pvp_hours', 'recent_kills', 'system_activity',
   'access_grants', 'app_settings', 'map_shares', 'maps',
   'corp_standings', 'alliance_standings', 'character_standings',
   'standings_refresh', 'entity_names', 'sessions', 'user_events', 'users',
@@ -103,6 +110,7 @@ const TABLES = [
   'corp_flag_presets', 'alliance_flag_presets', 'org_ui_defaults', 'org_themes',
   // ISK-for-maps. `owners` last: users.owner_id and maps.owner_id reference it,
   // and TRUNCATE ... CASCADE needs it in the same statement to clear cleanly.
+  'corp_ad_payments', 'corp_ads',
   'isk_donations', 'wallet_reader', 'owners',
 ];
 

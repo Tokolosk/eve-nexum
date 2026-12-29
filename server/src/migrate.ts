@@ -242,6 +242,9 @@ export async function migrate() {
     -- hours. Both NULL (the default) = off.
     ALTER TABLE maps ADD COLUMN IF NOT EXISTS gate_expire_jumps INTEGER;
     ALTER TABLE maps ADD COLUMN IF NOT EXISTS gate_expire_hours DOUBLE PRECISION;
+    -- Signatures not seen (edited or re-pasted) for this many days are
+    -- removed (services/sigAgeSweep.ts). NULL (the default) = off.
+    ALTER TABLE maps ADD COLUMN IF NOT EXISTS sig_max_age_days INTEGER;
 
     -- Per-map bookmark-name format override. NULL (the default) means "no map
     -- policy" and each user falls back to their own nexum.sig.bookmarkFormat.
@@ -428,6 +431,10 @@ export async function migrate() {
     ALTER TABLE map_connections ADD COLUMN IF NOT EXISTS flag_note TEXT;
     -- Opt-in: make the flag icon blink on the edge to grab attention.
     ALTER TABLE map_connections ADD COLUMN IF NOT EXISTS flag_blink BOOLEAN NOT NULL DEFAULT FALSE;
+    -- When a tracked pilot last crossed a link. Gate crossings aren't in the
+    -- jump log (that's wormhole mass), so without this a gate link a fleet
+    -- keeps flying still expired on its age.
+    ALTER TABLE map_connections ADD COLUMN IF NOT EXISTS last_used_at TIMESTAMPTZ;
     -- A link end locked to its side of the system: layout tools leave it be.
     ALTER TABLE map_connections ADD COLUMN IF NOT EXISTS source_handle_locked BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE map_connections ADD COLUMN IF NOT EXISTS target_handle_locked BOOLEAN NOT NULL DEFAULT FALSE;
@@ -1633,6 +1640,61 @@ export async function migrate() {
     );
     CREATE INDEX IF NOT EXISTS idx_pilot_sightings_char ON pilot_sightings (character_id, seen_at DESC);
     CREATE INDEX IF NOT EXISTS idx_pilot_sightings_seen ON pilot_sightings (seen_at);
+
+    -- The shared roll plan on a hole (services/rollPlan.ts): the fleet rolling
+    -- it, the passes flown and the states the hole showed, so everyone rolling
+    -- sees one plan. NULL when nobody is rolling it.
+    ALTER TABLE map_connections ADD COLUMN IF NOT EXISTS roll_plan JSONB;
+
+    -- Ship and module names in EVE's other client languages ({"de": ...}), so a
+    -- fit pasted from a German or Russian client is understood. item_types is
+    -- the SDE seed's table, so IF EXISTS; filled on the next SDE import.
+    ALTER TABLE IF EXISTS item_types ADD COLUMN IF NOT EXISTS names JSONB;
+
+    -- ── Corp adverts (config.ads, services/corpAds.ts) ─────────────────────────
+    -- A corp pays from its corp wallet to the ISK-for-maps corp; the same wallet
+    -- reader sees the transfer. One row per journal entry, keyed on ESI's own
+    -- unique id, so re-reading a cached page can never pay twice. How long an
+    -- advert runs is worked out from these rows, never stored.
+    CREATE TABLE IF NOT EXISTS corp_ad_payments (
+      journal_id  BIGINT        PRIMARY KEY,
+      corp_id     INTEGER       NOT NULL,
+      amount      NUMERIC(20,2) NOT NULL,
+      reason      TEXT          NOT NULL DEFAULT '',
+      occurred_at TIMESTAMPTZ   NOT NULL,
+      credited_at TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_corp_ad_payments_corp ON corp_ad_payments (corp_id);
+
+    -- One row per advertising corp. The tagline shows only once an admin has
+    -- approved it: a member's suggestion waits in tagline_pending until then.
+    -- bonus_days is the admin's lever for goodwill or refunds; suspended takes
+    -- an advert off the banner without touching what was paid.
+    CREATE TABLE IF NOT EXISTS corp_ads (
+      corp_id            INTEGER     PRIMARY KEY,
+      name               TEXT        NOT NULL DEFAULT '',
+      ticker             TEXT        NOT NULL DEFAULT '',
+      tagline            TEXT        NOT NULL DEFAULT '',
+      tagline_pending    TEXT,
+      tagline_pending_by INTEGER,
+      tagline_pending_at TIMESTAMPTZ,
+      bonus_days         INTEGER     NOT NULL DEFAULT 0,
+      suspended          BOOLEAN     NOT NULL DEFAULT FALSE,
+      created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    -- A corp applies before it pays: its tagline and website wait in the
+    -- *_pending columns until an admin approves them. The website is where a
+    -- click on the advert goes (EveWho when there is none).
+    ALTER TABLE corp_ads ADD COLUMN IF NOT EXISTS website TEXT NOT NULL DEFAULT '';
+    ALTER TABLE corp_ads ADD COLUMN IF NOT EXISTS website_pending TEXT;
+
+    -- Hiding the adverts: an account chooses what its pilots' ISK donations
+    -- buy (owners.donate_for: 'maps' or 'adfree'), and each donation keeps
+    -- what it was for when it arrived (isk_donations.purpose), so switching
+    -- back later never moves ISK already given. Only 'maps' donations count
+    -- towards the map allowance.
+    ALTER TABLE owners ADD COLUMN IF NOT EXISTS donate_for TEXT NOT NULL DEFAULT 'maps';
+    ALTER TABLE isk_donations ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'maps';
   `);
 
   await encryptLegacyTokens();

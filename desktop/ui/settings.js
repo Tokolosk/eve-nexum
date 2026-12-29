@@ -3,6 +3,12 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 
+// Esc closes the window without saving, like its close button.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  void window.__TAURI__.window.getCurrentWindow().close();
+});
+
 async function strings() {
   const all = await (await fetch('i18n.json')).json();
   const lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
@@ -25,10 +31,11 @@ async function strings() {
   $('startAtLogin').checked = s.startAtLogin;
   // The Store build has no "start at login" (see lib.rs, STORE).
   const info = await invoke('desktop_info');
-  if (info.store) {
-    $('startAtLogin').closest('label').style.display = 'none';
-    $('startAtLogin').closest('label').nextElementSibling.style.display = 'none';
-  }
+  const hide = (id) => {
+    $(id).closest('label').style.display = 'none';
+    $(id).closest('label').nextElementSibling.style.display = 'none';
+  };
+  if (info.store) hide('startAtLogin');
   $('chatlogDir').value = s.chatlogDir || '';
   // The toggles the menus and tray can change while this window is open.
   listen('nexum://settings', ({ payload: n }) => {
@@ -89,6 +96,22 @@ async function strings() {
   $('defaultDir').textContent = (await invoke('default_chatlog_dir')) || '';
 
   $('resetServer').addEventListener('click', () => { $('serverUrl').value = 'https://eve-nexum.com'; });
+
+  // Cached files only: the login and settings stay. The main window reloads.
+  $('clearCache').addEventListener('click', async () => {
+    const status = $('status');
+    status.className = '';
+    $('clearCache').disabled = true;
+    try {
+      await invoke('clear_cache');
+      status.textContent = t.cacheCleared;
+    } catch {
+      status.className = 'bad';
+      status.textContent = t.cacheFailed;
+    } finally {
+      $('clearCache').disabled = false;
+    }
+  });
 
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();

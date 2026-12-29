@@ -35,7 +35,7 @@ import { useScopeHeld } from '../../hooks/useScopeHeld';
 import { encodeOrgBackground, reloadOrgBackgrounds, BgImageError } from '../../utils/mapBackground';
 import { promptForScope } from '../../utils/scopePrompt';
 import { useScopePickerStore } from '../../store/scopePickerStore';
-import { saveFile } from '../../utils/saveFile';
+import { saveFile, toastSaved } from '../../utils/saveFile';
 
 // Register only the chart pieces we actually use — keeps the bundle lean.
 ChartJS.register(ArcElement, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler);
@@ -74,12 +74,13 @@ function RolesInfoModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-type Tab = 'users' | 'access' | 'maps' | 'reports' | 'audit' | 'discord' | 'flags' | 'defaults' | 'backgrounds';
+type Tab = 'users' | 'access' | 'maps' | 'ads' | 'reports' | 'audit' | 'discord' | 'flags' | 'defaults' | 'backgrounds';
 
 const ALL_TABS: { key: Tab; path: string }[] = [
   { key: 'users',   path: '/admin/users'   },
   { key: 'access',  path: '/admin/access'  },
   { key: 'maps',    path: '/admin/maps'    },
+  { key: 'ads',     path: '/admin/ads'     },
   { key: 'reports', path: '/admin/reports' },
   { key: 'discord', path: '/admin/discord' },
   { key: 'flags',   path: '/admin/flags'   },
@@ -94,13 +95,25 @@ export function AdminPage() {
   const { user } = useAuth();
   const isAdmin = !!user && isAdminRole(user.role);
   const canSeeReports = !!user?.canViewReports;
+  // Corp adverts get their own tab, only where they are switched on, with the
+  // number of applications waiting for approval.
+  const [adsTab, setAdsTab] = useState<{ waiting: number } | null>(null);
+  useEffect(() => {
+    if (!isAdmin) return;
+    let alive = true;
+    api<AdminAds>('/api/admin/ads')
+      .then((d) => { if (alive) setAdsTab(d.enabled ? { waiting: (d.ads ?? []).filter((a) => a.pending != null).length } : null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [isAdmin, path]);
   const tabs = useMemo(
     () => ALL_TABS.filter((t) => {
+      if (t.key === 'ads')     return isAdmin && !!adsTab;
       if (t.key === 'reports') return isAdmin || canSeeReports;
       if (t.key === 'users')   return isAdmin || canSeeReports;
       return isAdmin;
     }),
-    [isAdmin, canSeeReports],
+    [isAdmin, canSeeReports, adsTab],
   );
   const tab = pathToTab(path, isAdmin, canSeeReports);
 
@@ -117,6 +130,7 @@ export function AdminPage() {
               onClick={() => navigate(tb.path)}
             >
               {t(`admin.tabs.${tb.key}`)}
+              {tb.key === 'ads' && !!adsTab?.waiting && <> ({adsTab.waiting})</>}
             </button>
           ))}
         </nav>
@@ -126,6 +140,7 @@ export function AdminPage() {
         {tab === 'users'   && (isAdmin || canSeeReports) && <UsersTab />}
         {tab === 'access'  && isAdmin       && <AccessTab />}
         {tab === 'maps'    && isAdmin       && <MapsTab />}
+        {tab === 'ads'     && isAdmin       && <CorpAdsSection />}
         {tab === 'reports' && (isAdmin || canSeeReports) && <ReportsTab />}
         {tab === 'discord' && isAdmin       && <DiscordTab />}
         {tab === 'flags'   && isAdmin       && <FlagPresetsTab />}
@@ -141,6 +156,7 @@ function pathToTab(path: string, isAdmin: boolean, canSeeReports: boolean): Tab 
   const fallback: Tab = isAdmin || canSeeReports ? 'users' : 'reports';
   if (path.startsWith('/admin/access'))  return isAdmin       ? 'access'  : fallback;
   if (path.startsWith('/admin/maps'))    return isAdmin       ? 'maps'    : fallback;
+  if (path.startsWith('/admin/ads'))     return isAdmin       ? 'ads'     : fallback;
   if (path.startsWith('/admin/reports')) return (isAdmin || canSeeReports) ? 'reports' : fallback;
   if (path.startsWith('/admin/discord')) return isAdmin       ? 'discord' : fallback;
   if (path.startsWith('/admin/flags'))   return isAdmin       ? 'flags'   : fallback;
@@ -1148,6 +1164,159 @@ function IskMapsSection() {
   );
 }
 
+// ── Corp adverts ────────────────────────────────────────────────────────────
+
+interface AdminAd {
+  corpId: number; name: string; ticker: string; tagline: string; website: string;
+  pending: string | null; pendingWebsite: string | null; pendingAt: string | null; suspended: boolean;
+  live?: boolean; queued?: boolean; startsAt?: string | null;
+  totalIsk: number; until: string | null; balance: number;
+}
+interface AdminAds {
+  enabled: boolean; priceIsk?: number; days?: number; ads?: AdminAd[];
+  spots?: { max: number; live: number; waiting: number };
+}
+
+/**
+ * Every corp that has paid for adverts: how long its run lasts, and taglines
+ * waiting for approval (they show on the banner only once approved). Renders
+ * nothing when ads are off, which is every corp and alliance install.
+ */
+function CorpAdsSection() {
+  const { t, i18n } = useTranslation();
+  const [data, setData] = useState<AdminAds | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [grantId, setGrantId] = useState('');
+  const [now] = useState(() => Date.now());
+
+  const load = useCallback(async () => {
+    try { setData(await api<AdminAds>('/api/admin/ads')); }
+    catch { setData({ enabled: false }); }
+  }, []);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void load(); }, [load]);
+
+  if (!data?.enabled) return null;
+
+  async function post(path: string, body: unknown) {
+    setBusy(true);
+    try {
+      await api(path, { method: 'POST', body: JSON.stringify(body) });
+      await load();
+    } catch {
+      // Refused (a tagline changed since this page loaded, say): show what's
+      // there now.
+      await load().catch(() => {});
+    }
+    finally { setBusy(false); }
+  }
+
+  const ads = data.ads ?? [];
+
+  return (
+    <>
+      <h2 className={styles.pgSectionTitle}>{t('admin.ads.title')}</h2>
+      <div className={styles.pgEmpty}>
+        {t('admin.ads.hint', { amount: Number(data.priceIsk ?? 0).toLocaleString(i18n.language), days: data.days ?? 30 })}
+      </div>
+      {data.spots && (
+        <div className={styles.pgEmpty}>
+          {t('admin.ads.spots', { live: data.spots.live, max: data.spots.max, waiting: data.spots.waiting })}
+        </div>
+      )}
+
+      {ads.length === 0 ? (
+        <div className={styles.pgEmpty}>{t('admin.ads.none')}</div>
+      ) : (
+        <table className={styles.mTable}>
+          <thead>
+            <tr>
+              <th>{t('admin.ads.colCorp')}</th>
+              <th>{t('admin.ads.colUntil')}</th>
+              <th>{t('admin.ads.colPaid')}</th>
+              <th>{t('admin.ads.colTagline')}</th>
+              <th aria-label={t('actions.column')} />
+            </tr>
+          </thead>
+          <tbody>
+            {ads.map((a) => {
+              // A waiting corp's end date is in the future too: only a live one runs.
+              const running = a.live ?? (!!a.until && new Date(a.until).getTime() > now);
+              return (
+                <tr key={a.corpId}>
+                  <td>
+                    <a href={`https://evewho.com/corporation/${a.corpId}`} target="_blank" rel="noopener noreferrer">
+                      {a.name || a.corpId}
+                    </a>
+                    {a.ticker && <span className={styles.mMono}> [{a.ticker}]</span>}
+                  </td>
+                  <td>
+                    {a.until ? new Date(a.until).toLocaleDateString(i18n.language) : '-'}
+                    {' '}
+                    {a.suspended ? t('admin.ads.suspended') : running ? t('admin.ads.running')
+                      : a.queued && a.startsAt ? t('admin.ads.queued', { date: new Date(a.startsAt).toLocaleDateString(i18n.language) })
+                      : a.until ? t('admin.ads.ended') : t('admin.ads.notPaid')}
+                  </td>
+                  <td>{Number(a.totalIsk).toLocaleString(i18n.language)}</td>
+                  <td>
+                    {a.tagline || <em>{t('admin.ads.noTagline')}</em>}
+                    {a.website && <div className={styles.mMono}>{a.website}</div>}
+                    {a.pending != null && (
+                      <div>
+                        <strong>{t('admin.ads.pending')}</strong> {a.pending || <em>{t('admin.ads.noTagline')}</em>}
+                        {a.pendingWebsite && <div className={styles.mMono}>{a.pendingWebsite}</div>}{' '}
+                        <button className="btn btn--ghost" disabled={busy}
+                          onClick={() => void post(`/api/admin/ads/${a.corpId}/tagline`, { action: 'approve', pending: a.pending, pendingWebsite: a.pendingWebsite ?? '' })}>
+                          {t('admin.ads.approve')}
+                        </button>
+                        <button className="btn btn--ghost" disabled={busy}
+                          onClick={() => void post(`/api/admin/ads/${a.corpId}/tagline`, { action: 'reject', pending: a.pending, pendingWebsite: a.pendingWebsite ?? '' })}>
+                          {t('admin.ads.reject')}
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    {(a.tagline || a.website) && (
+                      <button className="btn btn--ghost" disabled={busy}
+                        onClick={() => void post(`/api/admin/ads/${a.corpId}/tagline`, { action: 'clear' })}>
+                        {t('admin.ads.clearTagline')}
+                      </button>
+                    )}
+                    <button className="btn btn--ghost" disabled={busy}
+                      onClick={() => void post(`/api/admin/ads/${a.corpId}/suspend`, { suspended: !a.suspended })}>
+                      {a.suspended ? t('admin.ads.resume') : t('admin.ads.suspend')}
+                    </button>
+                    <button className="btn btn--ghost" disabled={busy}
+                      onClick={() => void post('/api/admin/ads/grant', { corpId: a.corpId })}>
+                      {t('admin.ads.grant', { days: data.days ?? 30 })}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+
+      <p>
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder={t('admin.ads.grantPlaceholder')}
+          value={grantId}
+          onChange={(e) => setGrantId(e.target.value)}
+        />
+        <button className="btn btn--ghost" disabled={busy || !/^\d+$/.test(grantId.trim())}
+          onClick={() => { void post('/api/admin/ads/grant', { corpId: Number(grantId.trim()) }); setGrantId(''); }}>
+          {t('admin.ads.grant', { days: data.days ?? 30 })}
+        </button>
+      </p>
+    </>
+  );
+}
+
 // ── Org default layout tab ──────────────────────────────────────────────────
 // The org's starting configuration, captured from this admin's own setup.
 
@@ -1884,7 +2053,8 @@ function UsersReport() {
     });
     const csv = [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    void saveFile(`nexum_users_report_${new Date().toISOString().split('T')[0]}.csv`, blob);
+    const name = `nexum_users_report_${new Date().toISOString().split('T')[0]}.csv`;
+    void saveFile(name, blob).then((r) => toastSaved(name, r));
   }
 
   const controls = (
@@ -2460,7 +2630,8 @@ function AuditTab() {
     ]);
     const csv = [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    void saveFile(`nexum_audit_${new Date().toISOString().split('T')[0]}.csv`, blob);
+    const name = `nexum_audit_${new Date().toISOString().split('T')[0]}.csv`;
+    void saveFile(name, blob).then((r) => toastSaved(name, r));
   }
 
   return (

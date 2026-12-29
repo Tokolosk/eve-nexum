@@ -1,6 +1,9 @@
 import {
-  withChain, sigChainState, numberAllOrder, reserveChainNumbers, clearChainReservation, type SigChainState,
+  withChain, sigChainState, numberAllOrder, reserveChainNumbers, clearChainReservation, setChainReservation,
+  type SigChainState,
+  useChainWait,
 } from '../../utils/chainNumber';
+import { maybeConfirmWhJump } from '../../hooks/whJumpConfirm';
 import { linkFill } from '../../utils/whSigFill';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -779,6 +782,15 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   const [userK162BookmarkFormat] = useUserSetting<string>(K162_BOOKMARK_FORMAT_KEY, '');
   const mapBookmarkFormat = useMapStore((s) => s.map.bookmarkFormat);
   const chainNumbering    = useMapStore((s) => !!s.map.chainNumbering);
+  // This system's number still waits on which hole was jumped to get here
+  // (utils/chainNumber.ts useChainWait): its holes show "?" to answer that.
+  const chainWait         = useChainWait((s) => s.waits[systemId]);
+  const chainReask        = chainWait && chainWait.mapId === activeMapId
+    ? () => { void maybeConfirmWhJump(chainWait); } : null;
+  const awaitingNumber    = useMapStore((s) => {
+    const here = s.map.systems.find((x) => x.id === systemId);
+    return !!here && !here.isHome && !here.chainLabel;
+  });
   // Same map-overrides-personal resolution for the relic/data/gas SITE format.
   const [userSiteBookmarkFormat] = useUserSetting<string>('nexum.sig.siteBookmarkFormat', DEFAULT_SITE_BOOKMARK_FORMAT);
   const mapSiteBookmarkFormat = useMapStore((s) => s.map.siteBookmarkFormat);
@@ -882,6 +894,25 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     }
   }, [activeMapId, systemId, applyReserved, t]);
 
+  // Double-click a reserved number: type another in its place (right-click
+  // still gives it back). The row's id while its number is being edited.
+  const [chainEdit, setChainEdit] = useState<{ id: string; value: string } | null>(null);
+  const saveChainEdit = useCallback(async (sig: Signature, value: string) => {
+    setChainEdit(null);
+    const label = value.trim();
+    if (!activeMapId || !label || label === sig.chainLabel) return;
+    try {
+      await setChainReservation(activeMapId, systemId, sig.id, label);
+      applyReserved([{ id: sig.id, chainLabel: label }]);
+      toast.success(t('signatures.chainChanged', { label }));
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      toast.error(code === 'inUse' ? t('signatures.chainInUse', { label })
+        : code === 'notChild' || code === 'badLabel' ? t('signatures.chainNotChild', { label })
+        : code === 'notReserved' ? t('signatures.chainJumped')
+        : t('signatures.chainChangeFailed'));
+    }
+  }, [activeMapId, systemId, applyReserved, t]);
   const copySiteBookmark = useCallback((sig: Signature) => {
     const name = formatSiteBookmarkName(siteBookmarkFormat, sig, Date.now(),
       bookmarkSystemName(mapSystems.find((x) => x.id === systemId)));
@@ -1347,7 +1378,19 @@ export function SignaturePane({ systemId }: { systemId: string }) {
       }
     }
 
-    for (const { id, updates } of toUpdate) updateSig(id, updates);
+    // A K162 a paste fills in (a Drifter hub's exits) is the scanner's name
+    // read, not a new hole someone spotted: no inbound K162 alert.
+    for (const { id, updates } of toUpdate) updateSig(id, updates, !!updates.whType);
+
+    // Everything this paste lists is still there: restart its "not seen for
+    // N days" clock (Map controls > Remove old signatures), changed or not.
+    // Best-effort, like the scan call above.
+    const seenIds = toUpdate.length ? parsed.map((p) => p.sigId).filter(Boolean) : [];
+    if (seenIds.length) {
+      api(`/api/maps/${activeMapId}/systems/${systemId}/signatures/seen`, {
+        method: 'POST', body: JSON.stringify({ sigIds: seenIds }),
+      }).catch(() => { /* best-effort */ });
+    }
 
     // Fire all creates in parallel, gather the successes, then do ONE setSigs
     // that includes the new rows and re-sorts. The previous version sorted
@@ -1358,7 +1401,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
         api<Signature>(
           `/api/maps/${activeMapId}/systems/${systemId}/signatures`,
           { method: 'POST', body: JSON.stringify({
-            sigId: p.sigId, sigType: p.sigType, name: p.name, whLeadsTo: p.whLeadsTo,
+            sigId: p.sigId, sigType: p.sigType, name: p.name, whLeadsTo: p.whLeadsTo, whType: p.whType,
             ...(p.sigType === 'wormhole' ? PASTED_WH_STATE : {}),
           }) },
         ).catch(() => null),
@@ -1576,7 +1619,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
         onDontAskAgain={pendingAction.onDontAskAgain}
       />
     )}
-    <div className="sig-pane">
+    <div className="sig-pane" data-tour="signatures">
       {!isShareMode && sigs.length === 0 && (
         <p className="sig-pane__hint">{t('signatures.pasteHint')}</p>
       )}
@@ -1983,6 +2026,17 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                   // L+1 on: a wormhole row shows its chain number, or +1 to
                   // reserve one before anyone jumps it.
                   const chain = sig.sigType === 'wormhole' ? chainStateOf(sig) : { kind: 'none' as const };
+                  if (sig.sigType === 'wormhole' && chainNumbering && chainReask && awaitingNumber && canEdit) {
+                    return (
+                      <td className="sig-td--bookmark">
+                        <button
+                          className="icon-btn sig-chain-btn sig-chain-btn--reserve"
+                          onClick={chainReask}
+                          data-tooltip={t('signatures.chainWhichHole')}
+                        >?</button>
+                      </td>
+                    );
+                  }
                   if (chain.kind === 'reserve' && canEdit && !isDraft(sig.id)) {
                     return (
                       <td className="sig-td--bookmark">
@@ -1996,11 +2050,42 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                   }
                   if (chain.kind === 'number') {
                     const clearable = chain.reserved && canEdit;
+                    if (clearable && chainEdit?.id === sig.id) {
+                      return (
+                        <td className="sig-td--bookmark">
+                          <input
+                            className="sig-chain-input"
+                            value={chainEdit.value}
+                            inputMode="decimal"
+                            maxLength={40}
+                            autoFocus
+                            onFocus={(e) => e.currentTarget.select()}
+                            onChange={(e) => setChainEdit({ id: sig.id, value: e.target.value.replace(/[^0-9.]/g, '') })}
+                            onKeyDown={(e) => {
+                              // Both leave the box; leaving it saves, unless Esc.
+                              if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+                              else if (e.key === 'Escape') {
+                                e.preventDefault(); e.stopPropagation();
+                                e.currentTarget.dataset.cancel = '1';
+                                e.currentTarget.blur();
+                              }
+                            }}
+                            onBlur={(e) => {
+                              if (e.currentTarget.dataset.cancel) setChainEdit(null);
+                              else void saveChainEdit(sig, e.currentTarget.value);
+                            }}
+                            aria-label={t('signatures.chainEditLabel')}
+                          />
+                        </td>
+                      );
+                    }
                     return (
                       <td className="sig-td--bookmark">
                         <button
                           className="icon-btn sig-chain-btn"
-                          onClick={() => copyBookmark(sig)}
+                          // The second click of a double-click doesn't copy again.
+                          onClick={(e) => { if (e.detail < 2) copyBookmark(sig); }}
+                          onDoubleClick={clearable ? () => setChainEdit({ id: sig.id, value: chain.label }) : undefined}
                           onContextMenu={clearable ? (e) => { e.preventDefault(); void clearReserved(sig); } : undefined}
                           data-tooltip={t(clearable ? 'signatures.chainReservedClear' : 'signatures.chainNumbered', { label: chain.label })}
                         >{chain.label}</button>

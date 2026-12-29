@@ -38,11 +38,13 @@ import { loadRouteGraph } from './services/routeGraph.js';
 import { startBlueLootRefresher } from './services/blueLoot.js';
 import { seedDiscordWebhooksFromEnv } from './services/discordSeed.js';
 import { seedAccessGrantsFromEnv } from './services/accessGrantsSeed.js';
+import { applyOpenLoginRole } from './services/openRoles.js';
 import { expireIdleOrgMaps, expireOrphanPersonalMaps } from './services/mapCleanup.js';
 import { startSdeAutoUpdate } from './services/sdeUpdate.js';
 import { startLocationPoller } from './services/locationPoll.js';
 import { startWhSweeper } from './services/whSweep.js';
 import { startConnLifetimeSweeper } from './services/connLifetimeSweep.js';
+import { adsRouter } from './routes/ads.js';
 import { startIskDonationPoller } from './services/iskDonations.js';
 import { startKillFeed } from './services/killFeed.js';
 import { startAccessRevalidation } from './services/accessRevalidate.js';
@@ -174,6 +176,7 @@ app.use('/api/storms',      esiLimiter, stormsRouter);
 app.use('/api/scout',       esiLimiter, scoutRouter);
 app.use('/api/route',       esiLimiter, routeRouter);
 app.use('/api/flag-presets', appLimiter, flagPresetsRouter);
+app.use('/api/ads',          appLimiter, adsRouter);
 app.use('/api/backgrounds', appLimiter, backgroundsRouter);
 app.use('/api/wormholes',   esiLimiter, wormholesRouter);
 app.use('/api/admin/reports',     appLimiter, reportsRouter);
@@ -237,11 +240,21 @@ migrate()
   .then(async () => {
     await seedDiscordWebhooksFromEnv();
     await seedAccessGrantsFromEnv();
+    await applyOpenLoginRole().catch((err) => rootLog.warn('applyOpenLoginRole failed:', err));
+    if (!config.restrictedMode && config.openLoginRole === 'admin') {
+      rootLog.warn('Open install (no CORP_ID / ALLIANCE_ID): every login is an admin. A public install should set OPEN_LOGIN_ROLE=full and ADMIN_CHAR_ID.');
+    }
     await cleanupMaps();
     setInterval(cleanupMaps, 60 * 60 * 1000); // re-check hourly
     await initActivity();
     await loadRouteGraph();
-    app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+    const server = app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+    // Keep idle connections open longer than the proxy in front reuses them
+    // (Traefik/nginx/Cloudflare). Node's 5s default could close a connection
+    // just as the proxy sends the next request on it, and that request is lost
+    // (a proxy 502, or a hang until Cloudflare gives up with a 524).
+    server.keepAliveTimeout = 65_000;
+    server.headersTimeout   = 66_000;
     startSdeAutoUpdate();
     startLocationPoller();
     startWhSweeper();

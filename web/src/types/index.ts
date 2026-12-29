@@ -233,6 +233,8 @@ export interface MapConnection {
   timeStatus: TimeStatus | null;
   size: ConnectionSize;
   massUsed: number; // kg — total mass jumped through this connection
+  /** The shared roll plan (utils/rollPlanner.ts), null when nobody is rolling it. */
+  rollPlan?: unknown;
   eolAt: string | null; // ISO timestamp when EOL was marked (null = fresh)
   /** Manual wormhole-lifetime override: the estimated ISO timestamp the hole
    *  collapses, driving its time bucket. Null = auto (derived from createdAt +
@@ -307,6 +309,9 @@ export interface WormholeMap {
   /** Gate links whose nearer end is `jumps` or more hops from home expire once
    *  unused for `hours` (the server's sweep). Null/absent = off. */
   gateExpiry?: { jumps: number; hours: number } | null;
+  /** Signatures not edited or pasted again for this many days are removed
+   *  (the server's sweep). Null/absent = off. */
+  sigMaxAgeDays?: number | null;
   /** Per-map bookmark-name format override. When set (non-empty), every user on
    *  this map copies bookmarks in this format; when null/absent, each user falls
    *  back to their own nexum.sig.bookmarkFormat global setting. */

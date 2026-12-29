@@ -4,6 +4,7 @@ import { getValidToken, isScopeMissing } from '../utils/eveToken.js';
 import { SCOPE } from '../utils/esiScopes.js';
 import { db } from '../db.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
+import { adsOn, allAds, fillAdNames, invalidateAdsCache, adSpots } from '../services/corpAds.js';
 import { requireAdminRead } from '../middleware/requireAdminRead.js';
 import { requireReportsAccess, isReportsCharacter, corpScopeFor } from '../middleware/requireReportsAccess.js';
 import { buildUsageReport, createUsageShare, deleteUsageShare, usageShareStatus } from '../services/usageStats.js';
@@ -216,11 +217,12 @@ adminRouter.patch('/users/:id/role', async (req, res) => {
     return;
   }
 
-  const targetRows = await db.query<{ character_id: number; role: string }>(
-    `SELECT character_id, role FROM users WHERE id = $1`,
+  const targetRows = await db.query<{ character_id: number; role: string; corp_id: number | null; alliance_id: number | null }>(
+    `SELECT character_id, role, corp_id, alliance_id FROM users WHERE id = $1`,
     [userId],
   );
-  if (!targetRows.rows.length) { res.status(404).json({ error: 'User not found' }); return; }
+  const t0 = targetRows.rows[0];
+  if (!t0 || !inCallersOrg(req, t0.corp_id, t0.alliance_id)) { res.status(404).json({ error: 'User not found' }); return; }
   const target = targetRows.rows[0];
 
   // Privilege-escalation guard: only an alliance admin can grant the
@@ -263,11 +265,11 @@ adminRouter.post('/users/:id/block', async (req, res) => {
     return;
   }
 
-  const { rows } = await db.query<{ character_id: number; blocked: boolean; role: string }>(
-    `SELECT character_id, blocked, role FROM users WHERE id = $1`,
+  const { rows } = await db.query<{ character_id: number; blocked: boolean; role: string; corp_id: number | null; alliance_id: number | null }>(
+    `SELECT character_id, blocked, role, corp_id, alliance_id FROM users WHERE id = $1`,
     [userId],
   );
-  if (!rows.length) { res.status(404).json({ error: 'User not found' }); return; }
+  if (!rows.length || !inCallersOrg(req, rows[0].corp_id, rows[0].alliance_id)) { res.status(404).json({ error: 'User not found' }); return; }
   const target = rows[0];
 
   // An alliance admin can only be blocked by another alliance admin — a corp
@@ -301,11 +303,11 @@ adminRouter.post('/users/:id/unblock', async (req, res) => {
     return;
   }
 
-  const { rows } = await db.query<{ character_id: number; blocked: boolean }>(
-    `SELECT character_id, blocked FROM users WHERE id = $1`,
+  const { rows } = await db.query<{ character_id: number; blocked: boolean; corp_id: number | null; alliance_id: number | null }>(
+    `SELECT character_id, blocked, corp_id, alliance_id FROM users WHERE id = $1`,
     [userId],
   );
-  if (!rows.length) { res.status(404).json({ error: 'User not found' }); return; }
+  if (!rows.length || !inCallersOrg(req, rows[0].corp_id, rows[0].alliance_id)) { res.status(404).json({ error: 'User not found' }); return; }
   const target = rows[0];
 
   if (!target.blocked) { res.json({ ok: true, unchanged: true }); return; }
@@ -951,6 +953,28 @@ adminRouter.get('/maps', async (_req, res) => {
   res.json({ maps });
 });
 
+// On a corp/alliance install an admin acts on their own org only: a corp admin
+// on their corp, an alliance admin on their alliance. The target's org is the
+// user's corp/alliance, or for a map its own corp/alliance scope, else its
+// owner's (a personal map). An open install has no orgs: no limit.
+function inCallersOrg(req: Request, corpId: number | null, allianceId: number | null): boolean {
+  if (!config.restrictedMode) return true;
+  const role = req.session.role ?? 'readonly';
+  const myCorp = req.session.userCorpId ?? null;
+  const myAlliance = req.session.userAllianceId ?? null;
+  if (config.allianceMode && isAllianceAdmin(role) && myAlliance != null && allianceId === myAlliance) return true;
+  return myCorp != null && corpId === myCorp;
+}
+
+const MAP_ORG_SQL = `
+    SELECT m.name, m.locked, m.user_id, u.character_id AS owner_char,
+           COALESCE(m.corp_id, CASE WHEN m.alliance_id IS NULL THEN u.corp_id END) AS corp_id,
+           COALESCE(m.alliance_id, CASE WHEN m.corp_id IS NULL THEN u.alliance_id END) AS alliance_id
+    FROM maps m JOIN users u ON u.id = m.user_id
+    WHERE m.id = $1
+  `;
+type MapOrgRow = { name: string; locked: boolean; user_id: number; owner_char: number; corp_id: number | null; alliance_id: number | null };
+
 // POST /api/admin/maps/:id/lock — admin-only "freeze topology" toggle. A
 // locked map keeps accepting signatures, structures, and system notes, but
 // rejects system / connection / rename mutations from non-admins. Used to
@@ -959,12 +983,10 @@ adminRouter.post('/maps/:id/lock', async (req, res) => {
   const mapId = req.params.id;
   if (!mapId) { res.status(400).json({ error: 'invalid map id' }); return; }
 
-  const { rows } = await db.query<{ name: string; locked: boolean; user_id: number; owner_char: number }>(`
-    SELECT m.name, m.locked, m.user_id, u.character_id AS owner_char
-    FROM maps m JOIN users u ON u.id = m.user_id
-    WHERE m.id = $1
-  `, [mapId]);
-  if (!rows.length) { res.status(404).json({ error: 'Map not found' }); return; }
+  const { rows } = await db.query<MapOrgRow>(MAP_ORG_SQL, [mapId]);
+  if (!rows.length || !inCallersOrg(req, rows[0].corp_id, rows[0].alliance_id)) {
+    res.status(404).json({ error: 'Map not found' }); return;
+  }
   const m = rows[0];
 
   if (m.locked) { res.json({ ok: true, unchanged: true }); return; }
@@ -981,12 +1003,10 @@ adminRouter.post('/maps/:id/unlock', async (req, res) => {
   const mapId = req.params.id;
   if (!mapId) { res.status(400).json({ error: 'invalid map id' }); return; }
 
-  const { rows } = await db.query<{ name: string; locked: boolean; user_id: number; owner_char: number }>(`
-    SELECT m.name, m.locked, m.user_id, u.character_id AS owner_char
-    FROM maps m JOIN users u ON u.id = m.user_id
-    WHERE m.id = $1
-  `, [mapId]);
-  if (!rows.length) { res.status(404).json({ error: 'Map not found' }); return; }
+  const { rows } = await db.query<MapOrgRow>(MAP_ORG_SQL, [mapId]);
+  if (!rows.length || !inCallersOrg(req, rows[0].corp_id, rows[0].alliance_id)) {
+    res.status(404).json({ error: 'Map not found' }); return;
+  }
   const m = rows[0];
 
   if (!m.locked) { res.json({ ok: true, unchanged: true }); return; }
@@ -1002,12 +1022,10 @@ adminRouter.delete('/maps/:id', async (req, res) => {
   const mapId = req.params.id;
   if (!mapId) { res.status(400).json({ error: 'invalid map id' }); return; }
 
-  const { rows } = await db.query<{ name: string; user_id: number; owner_char: number }>(`
-    SELECT m.name, m.user_id, u.character_id AS owner_char
-    FROM maps m JOIN users u ON u.id = m.user_id
-    WHERE m.id = $1
-  `, [mapId]);
-  if (!rows.length) { res.status(404).json({ error: 'Map not found' }); return; }
+  const { rows } = await db.query<MapOrgRow>(MAP_ORG_SQL, [mapId]);
+  if (!rows.length || !inCallersOrg(req, rows[0].corp_id, rows[0].alliance_id)) {
+    res.status(404).json({ error: 'Map not found' }); return;
+  }
   const m = rows[0];
 
   await db.query(`DELETE FROM maps WHERE id = $1`, [mapId]);
@@ -1813,5 +1831,105 @@ adminRouter.post('/isk-maps/bonus', async (req, res) => {
   );
   await db.query(`UPDATE owners SET map_bonus = $1 WHERE id = $2`, [bonus, rows[0].owner_id]);
   await audit(req, req.session.userId!, characterId, 'map_bonus', String(before[0]?.map_bonus ?? 0), String(bonus));
+  res.json({ ok: true });
+});
+
+// ── Corp adverts (services/corpAds.ts) ───────────────────────────────────────
+// Every advertiser, how long its run lasts, and taglines waiting for approval.
+// Inert ({ enabled: false } / 404) unless ads are on.
+
+adminRouter.get('/ads', async (_req, res) => {
+  if (!adsOn()) { res.json({ enabled: false }); return; }
+  const ads = (await allAds()).sort((a, b) =>
+    Number(!!b.pending) - Number(!!a.pending) || (b.until ?? '').localeCompare(a.until ?? ''));
+  res.json({ enabled: true, priceIsk: config.ads.priceIsk, days: config.ads.days, spots: await adSpots(), ads });
+});
+
+function adCorpId(raw: unknown): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// POST /api/admin/ads/:corpId/tagline { action, pending?, pendingWebsite? }
+// approve | reject a corp's application (its tagline and website together), or
+// clear what is showing. Approve and reject act only on the application the
+// admin was shown: one changed since is refused (409) for a fresh look.
+adminRouter.post('/ads/:corpId/tagline', async (req, res) => {
+  if (!adsOn()) { res.status(404).json({ error: 'not enabled' }); return; }
+  const corpId = adCorpId(req.params.corpId);
+  const action = req.body?.action;
+  if (!corpId || !['approve', 'reject', 'clear'].includes(action)) {
+    res.status(400).json({ error: 'corpId and action are required' }); return;
+  }
+  const { rows } = await db.query<{ tagline: string; website: string }>(
+    `SELECT tagline, website FROM corp_ads WHERE corp_id = $1`, [corpId],
+  );
+  if (!rows.length) { res.status(404).json({ error: 'No advert for that corporation' }); return; }
+  const before = rows[0];
+  if (action === 'approve' || action === 'reject') {
+    const seen = req.body?.pending;
+    const seenSite = req.body?.pendingWebsite ?? '';
+    if (typeof seen !== 'string' || typeof seenSite !== 'string') {
+      res.status(400).json({ error: 'pending and pendingWebsite (as shown) are required' }); return;
+    }
+    const { rows: done } = await db.query<{ tagline: string; website: string }>(
+      action === 'approve'
+        ? `UPDATE corp_ads SET tagline = tagline_pending, website = COALESCE(website_pending, ''),
+                  tagline_pending = NULL, website_pending = NULL,
+                  tagline_pending_by = NULL, tagline_pending_at = NULL
+            WHERE corp_id = $1 AND tagline_pending = $2 AND COALESCE(website_pending, '') = $3
+            RETURNING tagline, website`
+        : `UPDATE corp_ads SET tagline_pending = NULL, website_pending = NULL,
+                  tagline_pending_by = NULL, tagline_pending_at = NULL
+            WHERE corp_id = $1 AND tagline_pending = $2 AND COALESCE(website_pending, '') = $3
+            RETURNING tagline, website`,
+      [corpId, seen, seenSite]);
+    if (!done.length) { res.status(409).json({ error: 'The application has changed. Check the new one.' }); return; }
+    if (action === 'approve') {
+      await audit(req, null, null, 'ad_tagline_approve', `${before.tagline} ${before.website}`.trim(), `${done[0].tagline} ${done[0].website}`.trim());
+    } else {
+      await audit(req, null, null, 'ad_tagline_reject', String(corpId), `${seen} ${seenSite}`.trim());
+    }
+  } else {
+    await db.query(`UPDATE corp_ads SET tagline = '', website = '' WHERE corp_id = $1`, [corpId]);
+    await audit(req, null, null, 'ad_tagline_clear', `${before.tagline} ${before.website}`.trim(), String(corpId));
+  }
+  invalidateAdsCache();
+  res.json({ ok: true });
+});
+
+// POST /api/admin/ads/:corpId/suspend { suspended } — off the banner (or back),
+// without touching what was paid. The run keeps counting down while off.
+adminRouter.post('/ads/:corpId/suspend', async (req, res) => {
+  if (!adsOn()) { res.status(404).json({ error: 'not enabled' }); return; }
+  const corpId = adCorpId(req.params.corpId);
+  const suspended = req.body?.suspended;
+  if (!corpId || typeof suspended !== 'boolean') {
+    res.status(400).json({ error: 'corpId and suspended are required' }); return;
+  }
+  const { rowCount } = await db.query(
+    `UPDATE corp_ads SET suspended = $1 WHERE corp_id = $2`, [suspended, corpId]);
+  if (!rowCount) { res.status(404).json({ error: 'No advert for that corporation' }); return; }
+  await audit(req, null, null, 'ad_suspend', String(corpId), String(suspended));
+  invalidateAdsCache();
+  res.json({ ok: true });
+});
+
+// POST /api/admin/ads/grant { corpId } — one free block (config.ads.days), for
+// goodwill or a payment that came in some other way. Recorded as a payment
+// with a negative journal id, so it can never collide with ESI's own ids.
+adminRouter.post('/ads/grant', async (req, res) => {
+  if (!adsOn()) { res.status(404).json({ error: 'not enabled' }); return; }
+  const corpId = adCorpId(req.body?.corpId);
+  if (!corpId) { res.status(400).json({ error: 'corpId is required' }); return; }
+  await db.query(
+    `INSERT INTO corp_ad_payments (journal_id, corp_id, amount, reason, occurred_at)
+     VALUES (-(EXTRACT(EPOCH FROM clock_timestamp()) * 1000000)::bigint, $1, $2, 'admin grant', NOW())`,
+    [corpId, config.ads.priceIsk],
+  );
+  await db.query(`INSERT INTO corp_ads (corp_id) VALUES ($1) ON CONFLICT (corp_id) DO NOTHING`, [corpId]);
+  await fillAdNames();
+  await audit(req, null, null, 'ad_grant', null, String(corpId));
+  invalidateAdsCache();
   res.json({ ok: true });
 });

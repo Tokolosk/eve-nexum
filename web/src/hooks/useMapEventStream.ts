@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { followPilotJump } from '../utils/followJumps';
 import { useMapStore, type RemoteEvent } from '../store/mapStore';
 import { usePresenceStore, type PresenceViewer } from '../store/presenceStore';
 import { useKillStore, type KillRow } from '../store/killStore';
@@ -11,6 +12,7 @@ import { alertKill, alertConnectionEol } from '../utils/mapAlerts';
 import { onSettingsChanged, onPrefsChanged, resyncSettings } from '../utils/settingsSync';
 import { useAuth } from '../context/AuthContext';
 import { noteRemoteMove } from '../utils/redrawMap';
+import { checkForUpdateAfterReconnect } from '../utils/updateCheck';
 
 // Subscribes to the active map's live-edit SSE stream and applies incoming
 // edits from other clients to the store. One stream at a time — it follows
@@ -39,8 +41,16 @@ export function useMapEventStream(): void {
       // First 'open' is the initial connect — the map was just loaded, so no
       // resync needed. Any later 'open' is a reconnect → resync.
       if (openedOnce.current) {
-        const { activeMapId: id, switchMap } = useMapStore.getState();
-        if (id) void switchMap(id);
+        // After a server restart every viewer reconnects at once: spread the
+        // reloads over up to 3s instead of all fetching the whole map together.
+        const id = useMapStore.getState().activeMapId;
+        if (id) {
+          setTimeout(() => {
+            const st = useMapStore.getState();
+            if (st.activeMapId === id) void st.switchMap(id);
+          }, Math.random() * 3_000);
+        }
+        checkForUpdateAfterReconnect();
       }
       openedOnce.current = true;
     });
@@ -56,7 +66,14 @@ export function useMapEventStream(): void {
             presence.snapshot((data.viewers as PresenceViewer[] | undefined) ?? []);
             return;
           case 'presence.update':
-            if (data.actor !== CLIENT_ID) presence.upsert(data as unknown as PresenceViewer);
+            if (data.actor !== CLIENT_ID) {
+              const v = data as unknown as PresenceViewer;
+              const was = presence.viewers[v.characterId]?.eveSystemId;
+              presence.upsert(v);
+              // Known before and somewhere else now: a jump (not a pilot
+              // just opening the map).
+              if (was !== undefined) followPilotJump(was, v.eveSystemId);
+            }
             return;
           case 'presence.leave':
             presence.remove(data.characterId as number);

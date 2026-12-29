@@ -151,6 +151,7 @@
       "users": "Usuarios",
       "access": "Acceso",
       "maps": "Mapas",
+      "ads": "Anuncios",
       "reports": "Informes",
       "discord": "Discord",
       "audit": "Registro de auditoría",
@@ -483,6 +484,30 @@
         "not_configured": "No conectado: ISK por mapas no está configurado en este servidor.",
         "unknown": "No conectado: algo salió mal. Inténtalo de nuevo."
       }
+    },
+    "ads": {
+      "title": "Anuncios de corporaciones",
+      "hint": "Las corporaciones lo solicitan desde el banner con un eslogan y una web, y obtienen {{days}} días en el banner por cada {{amount}} ISK enviado desde su cartera de corporación a la corporación de ISK por mapas. Un anuncio se muestra cuando está pagado y su solicitud aprobada aquí.",
+      "none": "Ninguna corporación lo ha solicitado ni pagado todavía.",
+      "colCorp": "Corporación",
+      "colUntil": "Hasta",
+      "colPaid": "ISK pagados",
+      "colTagline": "Eslogan",
+      "running": "(activo)",
+      "ended": "(terminado)",
+      "suspended": "(retirado)",
+      "noTagline": "ninguno",
+      "pending": "Pendiente:",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "clearTagline": "Quitar eslogan y web",
+      "suspend": "Retirar",
+      "resume": "Volver a mostrar",
+      "grant": "Dar {{days}} días",
+      "grantPlaceholder": "ID de corporación",
+      "notPaid": "(aún no pagado)",
+      "spots": "{{live}} de {{max}} espacios en uso, {{waiting}} esperando. Los días de una corporación en espera solo cuentan cuando consigue un espacio (ADS_MAX_LIVE fija el número).",
+      "queued": "(en espera, empieza hacia el {{date}})"
     },
     "flags": {
       "title": "Plantillas de marca",
@@ -827,6 +852,7 @@
         "hub": "Centros comerciales",
         "hub2": "Centros comerciales secundarios",
         "blueloot": "Compradores de blue loot",
+        "warhq": "Cuarteles de guerra de los imperios",
         "a0": "Sistemas A0",
         "highsec": "Alta seguridad",
         "lowsec": "Baja seguridad",
@@ -932,6 +958,7 @@
     "guidanceDangerHome": "La próxima pasada probablemente colapse el agujero — tu roller termina en origen.",
     "undoPass": "Deshacer pasada",
     "reset": "Reiniciar",
+    "planInUse": "El plan de rolling está en uso: haz los pases desde ahí, para que todos los que cierran vean cada pase.",
     "otherShips": "Otras naves que pasaron",
     "jumpLog": {
       "title": "Registro de saltos",
@@ -1088,12 +1115,12 @@
     "optimizeConnections": "Optimizar conexiones",
     "spreadNodes": "Distribuir nodos",
     "removeOrphans": "Eliminar sistemas huérfanos ({{count}})",
-    "removeOrphansConfirm": "¿Eliminar {{count}} sistema(s) huérfano(s)? No tienen ninguna conexión válida (ninguna, o solo rotas), o quedan aislados del sistema de origen por una conexión rota. Se respetan el sistema de origen, los bloqueados, los marcados para conservar y los que nombra tu lista de vigilancia. Se puede deshacer.",
+    "removeOrphansConfirm": "¿Eliminar {{count}} sistema(s) huérfano(s)? No tienen ninguna conexión válida (ninguna, o solo rotas), o quedan aislados del sistema de origen por una conexión rota. Se respetan el sistema de origen, los bloqueados, los marcados para conservar y los que nombra tu lista de vigilancia. También se eliminan las firmas que llevan a ellos. Se puede deshacer.",
     "keyDeleteConfirmOne": "¿Eliminar {{name}}? Esto se puede deshacer.",
     "keyDeleteConfirmMany": "¿Eliminar {{count}} sistemas? Esto se puede deshacer.",
     "removeStranded": "Eliminar sistemas sin conexión al hogar ({{count}})",
     "removeStrandedNoHome": "Eliminar sistemas sin conexión al hogar (primero define un hogar)",
-    "removeStrandedConfirm": "¿Eliminar {{count}} sistema(s) sin ruta de vuelta a {{home}}? Se respetan el sistema de origen, los bloqueados, los marcados para conservar y los que nombra tu lista de vigilancia. Es un borrado masivo: deshacer los restaura de uno en uno y solo se guardan las últimas 50 eliminaciones.",
+    "removeStrandedConfirm": "¿Eliminar {{count}} sistema(s) sin ruta de vuelta a {{home}}? Se respetan el sistema de origen, los bloqueados, los marcados para conservar y los que nombra tu lista de vigilancia. También se eliminan las firmas que llevan a ellos. Es un borrado masivo: deshacer los restaura de uno en uno y solo se guardan las últimas 50 eliminaciones.",
     "labels": "Etiquetas",
     "customLabel": "Etiqueta personalizada",
     "clearLabels": "Borrar",
@@ -1231,6 +1258,67 @@
     "contributed": "Has aportado {{amount}} ISK.",
     "toNext": "{{amount}} ISK más para los siguientes {{maps}}.",
     "loadFailed": "No se han podido cargar los detalles de tu donación."
+  },
+  "ads": {
+    "label": "Anuncios de corporaciones",
+    "tag": "Anuncio",
+    "tagTooltip": "Anuncia tu corporación aquí",
+    "openCorp": "{{corp}} en EveWho",
+    "howtoTitle": "Anuncia tu corporación aquí",
+    "howtoLine": "{{amount}} ISK por {{days}} días. Haz clic para ver cómo.",
+    "modal": {
+      "title": "Anuncia tu corporación",
+      "intro": "Muestra tu corporación a todos los pilotos que usan nexum. {{amount}} ISK compran {{days}} días en el banner de abajo a la derecha del mapa. Los anuncios se turnan, un minuto cada uno.",
+      "step1": "Rellena tu anuncio abajo: un eslogan y la web de tu corporación.",
+      "step2": "Desde la cartera de tu corporación, da {{amount}} ISK a {{corp}}.",
+      "step3": "Tu anuncio empieza en cuanto llega el pago (hasta una hora aprox.) y un admin lo aprueba.",
+      "recipient": "Enviar a",
+      "copyCorp": "Copiar el nombre de la corporación",
+      "corpWallet": "Debe salir de la cartera de la corporación, lo que requiere un director o un piloto con el rol Accountant. El ISK de la cartera personal de un piloto no paga un anuncio.",
+      "timing": "EVE publica las carteras de las corporaciones una vez por hora, así que tu anuncio puede tardar hasta una hora en aparecer.",
+      "renew": "Paga de nuevo antes de que termine y se añaden otros {{days}} días al final. Los pagos más pequeños se suman.",
+      "rules": "Tu anuncio muestra el logo, el nombre y el ticker de tu corporación, y tu eslogan. Al hacer clic se abre tu web, o tu corporación en EveWho si no diste ninguna. Los anuncios que incumplan las normas pueden retirarse.",
+      "yourCorp": "Tu corporación",
+      "noAdvert": "Tu corporación aún no lo ha solicitado.",
+      "suspended": "Un admin ha retirado el anuncio de tu corporación.",
+      "runsUntil": "El anuncio de tu corporación dura hasta el {{date}}.",
+      "ended": "El anuncio de tu corporación terminó el {{date}}.",
+      "notYet": "Tu corporación ha pagado parte de un anuncio.",
+      "balance": "{{amount}} ISK pagados para el siguiente.",
+      "tagline": "Eslogan",
+      "taglinePlaceholder": "p. ej. Corporación PvP en null-sec, reclutamos pilotos nuevos",
+      "notPaid": "Aún no pagado.",
+      "noCorp": "Tienes que estar en una corporación para anunciarte.",
+      "website": "Web",
+      "websitePlaceholder": "https://tu-corp.example.com",
+      "websiteHint": "Opcional. Al hacer clic en tu anuncio se abre.",
+      "live": "Se muestra ahora: «{{tagline}}», {{website}}.",
+      "pending": "Pendiente de aprobación: «{{tagline}}», {{website}}.",
+      "review": "Un admin revisa cada eslogan y web antes de mostrarlos.",
+      "apply": "Enviar solicitud",
+      "applied": "Enviado. Un admin lo revisa antes de mostrarlo.",
+      "applyFailed": "No se pudo enviar. Inténtalo de nuevo.",
+      "badWebsite": "Eso no es una dirección web. Usa una como https://tu-corp.example.com.",
+      "empty": "Añade un eslogan o una web.",
+      "withdraw": "Retirar",
+      "spots": "{{live}} de {{max}} espacios de anuncio en uso.",
+      "waiting": "Esperando un espacio: {{count}}.",
+      "often": "Con tu corporación en la rotación, cada anuncio se muestra un minuto aproximadamente cada {{minutes}} minutos.",
+      "full": "Todos los espacios están ocupados: una corporación que pague ahora empezaría hacia el {{date}}, y sus {{days}} días solo cuentan desde entonces.",
+      "queuedMine": "Tu corporación espera un espacio: empieza hacia el {{date}}. Sus días solo cuentan desde entonces."
+    },
+    "openSite": "Visitar {{corp}} en {{site}}",
+    "free": {
+      "title": "Ocultar los anuncios",
+      "intro": "{{amount}} ISK ocultan los anuncios durante {{days}} días, para ti y cada personaje de tu cuenta. El ISK dado para esto no aumenta tu límite de mapas.",
+      "until": "Anuncios ocultos hasta el {{date}}.",
+      "balance": "{{amount}} ISK dados para el siguiente bloque.",
+      "switch": "Mis donaciones ocultan anuncios (en lugar de comprar mapas)",
+      "onHint": "Ahora da {{amount}} ISK desde tu propia cartera a {{corp}}. Los anuncios desaparecen en una hora aprox. Desactívalo cuando quieras que tus donaciones vuelvan a comprar mapas.",
+      "offHint": "Actívalo antes de donar. Las donaciones ya hechas mantienen su uso.",
+      "failed": "No se pudo guardar. Inténtalo de nuevo.",
+      "notMaps": "Tus donaciones están configuradas para ocultar anuncios, así que no compran mapas. Desactiva «Mis donaciones ocultan anuncios» abajo para comprar mapas."
+    }
   },
   "ghostTier": {
     "hisec": "Se encuentra en alta seguridad",
@@ -1435,6 +1523,10 @@
         "title": "Calculadora de rolling",
         "desc": "Planifica y haz seguimiento del colapso de un agujero desde su panel de conexión. Modela la varianza de masa de ±10% y prevé cada pasada como segura / puede-colapsar / colapsará frente al peor caso. Define una nave roller (masa en frío + propulsor activo, o trae tu nave pilotada desde la ESI), recorre las pasadas con un seguimiento de lado que te avisa antes de que una pasada te deje atrapado en el lado opuesto, y obtén una estimación de «≈ N pasadas restantes». La masa acumulada se sincroniza en vivo con todos los que miran el agujero."
       },
+      "rollPlanner": {
+        "title": "Planificador de rolling compartido",
+        "desc": "Añade las naves que hacen rolling a un agujero y te sugiere cada pasada: qué nave, ida o vuelta, caliente o frío. Nunca envía una nave en una pasada que pueda cerrar el agujero tras ella, aprende la masa real del agujero con lo que muestra tras cada pasada (estable, desestabilizado, crítico) y lleva un temporizador de polarización de 5 minutos por nave. Un plan por conexión, en vivo para todos los que hacen rolling. Probado en miles de rollings simulados sin ninguna nave atrapada."
+      },
       "whPicker": {
         "title": "Selector de tipo de agujero de gusano",
         "desc": "Popover con búsqueda para asignar el tipo exacto de agujero de gusano a una conexión. La info rápida de statics al pasar el ratón muestra la clase de destino, la masa y la vida útil."
@@ -1557,7 +1649,7 @@
       },
       "presence": {
         "title": "Presencia de pilotos",
-        "desc": "Ve dónde están ahora mismo todos los que miran el mismo mapa — un punto azul (nombre del piloto al pasar el ratón) marca el sistema actual de cada otro espectador, en vivo a medida que saltan. Cubre a cualquiera con el mapa abierto, no solo a tu flota; opcional y no se almacena nada."
+        "desc": "Ve dónde están ahora mismo todos los que miran el mismo mapa — un punto azul (nombre del piloto al pasar el ratón) marca el sistema actual de cada otro espectador, en vivo a medida que saltan. Cubre a cualquiera con el mapa abierto, no solo a tu flota; opcional y no se almacena nada. Con «Seguir los saltos de todos» en los controles del mapa, se selecciona el sistema de quien salte el último."
       },
       "onlineStatus": {
         "title": "Estado en línea",
@@ -1834,7 +1926,7 @@
       }
     },
     "footer": "EVE Online y el logotipo de EVE son marcas registradas de CCP hf. Todos los derechos reservados en todo el mundo. Nexum es una herramienta de terceros y no está afiliada a CCP hf ni cuenta con su respaldo. · <license>Aviso de licencia y de PI de EVE</license>",
-    "desktopBody": "Nexum también funciona como aplicación de escritorio para Windows y Linux. Es el mismo Nexum, con tu sesión, mapas y ajustes, más funciones que un navegador no puede ofrecer: la aplicación lee los archivos de log de EVE en tu ordenador y se mantiene por encima del juego. Todo lo de esta sección necesita la aplicación; todo lo anterior funciona en ambos.",
+    "desktopBody": "Nexum también funciona como aplicación de escritorio para Windows, macOS y Linux. Es el mismo Nexum, con tu sesión, mapas y ajustes, más funciones que un navegador no puede ofrecer: la aplicación lee los archivos de log de EVE en tu ordenador y se mantiene por encima del juego. Todo lo de esta sección necesita la aplicación; todo lo anterior funciona en ambos.",
     "desktopFeatures": {
       "logJumps": {
         "title": "Seguimiento de saltos al instante",
@@ -1874,15 +1966,15 @@
       }
     },
     "desktopSoon": "Próximamente",
-    "desktopSoonBody": "La aplicación de escritorio de Nexum para Windows y Linux: seguimiento de saltos al instante desde los logs de EVE, canales de intel en tu mapa, alertas de amenaza y más.",
+    "desktopSoonBody": "La aplicación de escritorio de Nexum para Windows, macOS y Linux: seguimiento de saltos al instante desde los logs de EVE, canales de intel en tu mapa, alertas de amenaza y más.",
     "desktopSoonLink": "Ver lo que añade",
     "desktopOut": "Ya disponible",
     "desktopDownloadLink": "Descargar",
-    "desktopMacNote": "macOS: la aplicación aún no está firmada; tras instalarla, ejecuta esto una vez en Terminal:",
+    "desktopMacNote": "macOS: Nexum está firmado por sus creadores, no por Apple, así que macOS lo bloquea la primera vez. Ábrelo una vez y luego ve a Ajustes del Sistema > Privacidad y seguridad y pulsa «Abrir igualmente». Si macOS dice que la app está dañada, ejecuta esto una vez en Terminal:",
     "desktopAllDownloads": "Todas las descargas (.deb, .rpm) y notas de versión",
     "desktopWinNote": "Windows: el botón abre Nexum en Microsoft Store, que lo instala sin avisos y lo mantiene al día.",
     "desktopHeroTitle": "Nexum ya es una aplicación de escritorio",
-    "desktopHeroBody": "Un gran salto para la exploración: tus saltos registrados al instante desde los propios logs de EVE, tus canales de intel en el mapa, alertas de amenazas con sonido y voz, un overlay sobre el juego y los escaneos pegados en cuanto los copias. Gratis, para Windows y Linux.",
+    "desktopHeroBody": "Un gran salto para la exploración: tus saltos registrados al instante desde los propios logs de EVE, tus canales de intel en el mapa, alertas de amenazas con sonido y voz, un overlay sobre el juego y los escaneos pegados en cuanto los copias. Gratis, para Windows, macOS y Linux.",
     "desktopHeroMore": "Ver todo lo que añade",
     "desktopWinInstaller": "O descarga el instalador (sin firmar: Windows puede decir que protegió tu PC; elige Más información y luego Ejecutar de todas formas)."
   },
@@ -1898,7 +1990,8 @@
     "centerOnMe": "Centrar en mi ubicación",
     "redraw": "Redibujar mapa",
     "redrawUndo": "Deshacer",
-    "redrawTooltip": "Colocar toda la cadena como un árbol: primero el home, las ramas en columnas.",
+    "redrawTooltipOwn": "Colocar toda la cadena como un árbol: primero el home, las ramas en columnas. Crece {{direction}}, tu dirección en Ajustes.",
+    "redrawTooltipMap": "Colocar toda la cadena como un árbol: primero el home, las ramas en columnas. Crece {{direction}}: este mapa tiene su propia dirección, que sustituye a la tuya (cámbiala en los controles del mapa).",
     "autoRedrawOn": "Redibujo auto: activado",
     "autoRedrawOff": "Redibujo auto: desactivado",
     "autoRedrawTooltip": "Redibujar la cadena tras cada salto, para todos en este mapa. Crece {{direction}}.",
@@ -2069,6 +2162,8 @@
     "browserNotifications": "Notificaciones del navegador",
     "canvasNotFound": "No se pudo encontrar el lienzo del mapa",
     "centerOnJump": "Recentrar al saltar",
+    "followAnyJump": "Seguir los saltos de todos",
+    "followAnyJumpHint": "Cuando alguien en este mapa salta, se selecciona su nuevo sistema (y se centra, con «Recentrar al saltar»). No mientras escribes.",
     "centerOnSelect": "Recentrar al seleccionar",
     "closeOptions": "Cerrar opciones de mapa",
     "collapseGrace": "Margen de colapso",
@@ -2362,6 +2457,7 @@
     "untangleLayoutBusy": "Desenredando…",
     "untangleLayoutDone": "{{n}} sistema(s) desenredado(s)",
     "untangleLayoutFailed": "Error al desenredar",
+    "layoutBusy": "Este mapa ya se está reorganizando o el servidor está ocupado. Inténtalo de nuevo en un momento.",
     "untangleLayoutTooLarge": "Este mapa es demasiado grande para desenredarlo (más de {{max}} sistemas)",
     "untangleLayoutTooltip": "Reorganizar por conexiones (no por geografía) para juntar los sistemas enlazados y acortar las líneas que se cruzan",
     "updateSettingFailed": "No se pudo actualizar el ajuste",
@@ -2467,7 +2563,7 @@
     "mapLayoutPilot": "Ajuste de cada piloto",
     "mapLayoutHint": "Cómo se colocan los sistemas nuevos en este mapa, para todos. Si no, se usa el ajuste de cada piloto.",
     "autoRedraw": "Redibujar tras cada salto",
-    "placementOverridden": "Este mapa tiene su propio diseño, que allí sustituye al tuyo.",
+    "placementOverridden": "Este mapa usa su propio diseño ({{layout}}), definido en Diseño del mapa, dentro de Controles del mapa. Tu elección de abajo se aplica a los mapas que lo dejan a cada piloto.",
     "orgTheme": {
       "corp": "Tema de la corporación",
       "corpNamed": "Tema de la corporación: {{name}}",
@@ -2490,6 +2586,13 @@
       "jumps_other": "{{count}} saltos o más desde la base",
       "unused": "Tras no usarse durante",
       "hint": "Los enlaces de portal no caducan como los agujeros de gusano, así que las rutas voladas lejos de la base se acumulan. Activado, los enlaces de portal así de lejos se quitan cuando nadie los ha saltado en un tiempo, junto con los sistemas que queden sin conexión. La base y los sistemas bloqueados o conservados se quedan. Requiere un sistema base."
+    },
+    "sigMaxAge": {
+      "label": "Quitar firmas antiguas",
+      "off": "Desactivado",
+      "days_one": "{{count}} día sin verse",
+      "days_other": "{{count}} días sin verse",
+      "hint": "Las firmas (sitios y agujeros de gusano) que nadie ha vuelto a pegar ni editar en este tiempo se quitan, para que los sistemas que nadie reescanea no guarden filas de hace meses. Los sitios de combate pueden durar hasta 30 días. Las firmas en las que se basa una conexión se dejan a la conexión."
     }
   },
   "mass": {
@@ -2751,14 +2854,21 @@
     "bookmarkCopied": "Copiado: {{name}}",
     "bookmarkCopyFailed": "No se pudo copiar al portapapeles",
     "chainReserve": "Dar a este agujero el siguiente número de cadena y copiar su marcador",
+    "chainWhichHole": "Este sistema recibe su número de cadena cuando indiques por qué agujero saltaste para llegar aquí. Haz clic para responder.",
     "chainNumbered": "Número de cadena {{label}}: haz clic para copiar el marcador",
-    "chainReservedClear": "Número de cadena {{label}}, reservado: haz clic para copiar el marcador, clic derecho para devolver el número",
+    "chainReservedClear": "Número de cadena {{label}}, reservado: haz clic para copiar el marcador, doble clic para cambiar el número, clic derecho para devolverlo",
     "chainNumberAll": "Numerar todo",
     "chainNumberAllHint": "Reservar números de cadena para cada agujero sin número: estáticos primero, luego por ID de firma",
     "chainNumberedAll": "Números de cadena reservados: {{count}}",
     "chainCleared": "Número {{label}} devuelto",
     "chainReserveFailed": "No se pudo reservar un número de cadena",
     "chainClearFailed": "No se pudo borrar el número de cadena",
+    "chainChanged": "Número de cadena cambiado a {{label}}",
+    "chainInUse": "{{label}} ya está en uso en este mapa",
+    "chainNotChild": "{{label}} no es un número para un agujero que sale de este sistema",
+    "chainJumped": "Ya se ha saltado por este agujero: cambia el número de su sistema",
+    "chainChangeFailed": "No se pudo cambiar el número de cadena",
+    "chainEditLabel": "Número de cadena",
     "colType": "Grupo",
     "colWh": "Tipo",
     "colLeadsTo": "Lleva a",
@@ -3054,7 +3164,8 @@
     "appeared": "Lista de seguimiento: {{name}} ({{marker}}) está en el mapa",
     "notifTitle": "Coincidencia de lista de seguimiento",
     "duplicate": "Ya está en la lista de seguimiento",
-    "dropToUngroup": "Suelta aquí para quitar del grupo"
+    "dropToUngroup": "Suelta aquí para quitar del grupo",
+    "noGroup": "Sin grupo"
   },
   "waypoint": {
     "setDestination": "Establecer destino",
@@ -3297,34 +3408,73 @@
     "readOnly": "Puedes ver este mapa pero no añadir nada.",
     "locked": "Este mapa está bloqueado, así que no se le añade nada.",
     "add": "Añadir al mapa",
+    "onOther": "También está en: {{maps}}",
+    "switch": "Cambiar de mapa",
+    "switchTo": "Cambiar a {{map}}",
     "hide": "Ocultar"
   },
   "scanPaste": {
     "otherCharacter": "Escaneo no pegado: solo se usan los escaneos copiados en la ventana de EVE de {{name}} (ajustes de la aplicación Nexum)."
   },
   "rollPlan": {
-    "title": "Plan de pasadas",
-    "addShip": "Añadir una nave",
+    "title": "Plan de rolling",
+    "shared": "Compartido con todos en este mapa. Añade las naves que hacen rolling, vuela la pasada que sugiere y toca lo que muestra el agujero.",
+    "addShip": "Añadir nave",
     "myRoller": "Mi roller: {{name}} ({{cold}}/{{hot}})",
+    "pasteFit": "Pegar un fit…",
+    "fitHint": "Pega un fit copiado de la ventana de fitting de EVE o de pyfa",
+    "fitLoading": "Cargando datos de naves…",
+    "fitResult": "{{ship}}: {{cold}} en frío, {{hot}} en caliente.",
+    "fitNoProp": "Sin afterburner ni microwarpdrive, así que en caliente es igual que en frío.",
+    "fitNoHeader": "Empieza con la línea de la nave, como [Dominix, Roller].",
+    "fitUnknownShip": "nexum no conoce ninguna nave llamada «{{ship}}». Comprueba que la primera línea sea la nave, como [Dominix, Roller].",
+    "fitAdd": "Añadir nave",
+    "fitCancel": "Cancelar",
     "removeShip": "Quitar {{name}}",
-    "ship": "Nave",
-    "toggleHeat": "Cambiar entre frío y caliente",
+    "atHome": "En el lado de origen",
+    "atFar": "En el lado opuesto",
+    "polarized": "Polarizada: esta nave no puede volver a pasar en este sentido hasta que acabe el temporizador",
+    "flyOut": "{{ship}} sale {{heat}}: suma {{mass}}",
+    "flyBack": "{{ship}} vuelve {{heat}}: suma {{mass}}",
+    "finisher": "Se puede dejar",
+    "finisherTip": "Remate crítico: una nave que no te importa dejar en el lado opuesto. El plan solo la envía cuando nada más es seguro.",
+    "range": "Total real: de {{lo}} a {{hi}} (listado ±10%)",
+    "rangeNarrowed": "Total real: de {{lo}} a {{hi}} (según lo que ha mostrado el agujero)",
+    "conflict": "Lo que ha mostrado el agujero no cuadra (pasó masa que no se contó, o se tocó un estado por error). Se usa el ±10% listado hasta que se arregle: usa Un paso atrás.",
+    "saveConflict": "Otra persona cambió el plan de rolling en el mismo momento, así que tu cambio no se guardó. Ahora muestra el suyo: revísalo y vuelve a intentarlo.",
+    "next": "Siguiente:",
+    "nextOut": "{{ship}} sale {{heat}} ({{mass}})",
+    "nextBack": "{{ship}} vuelve {{heat}} ({{mass}})",
+    "cantClose": "El agujero no puede cerrarse en esta pasada.",
+    "mayClose": "Un {{pct}}% aprox. de probabilidad de que el agujero se cierre en esta pasada, con todos en casa.",
+    "willClose": "El agujero se cierra en esta pasada, con todos en casa.",
+    "finisherGo": "Nada más es seguro: sale la nave que se puede dejar. Puede quedarse en el lado opuesto.",
+    "waitFor": "Polarizada: espera {{time}}.",
+    "flown": "Volada",
+    "noShips": "Añade las naves que hacen rolling a este agujero para obtener un plan.",
+    "stop": "Alto: ninguna pasada es segura con estas naves. Cualquier pasada podría cerrar el agujero con una nave en el lado opuesto. Añade una nave más ligera, o una que se pueda dejar.",
+    "check": "Ha pasado más masa de la que aguanta este agujero. Revisa el agujero: toca lo que muestra.",
+    "closedHome": "El agujero se ha cerrado con todos en casa.",
+    "closedStranded": "El agujero se ha cerrado con {{ships}} en el lado opuesto.",
+    "shows": "El agujero muestra:",
+    "state": {
+      "fresh": "Estable",
+      "reduced": "Desestabilizado",
+      "crit": "Crítico",
+      "closed": "Cerrado"
+    },
+    "stateTip": {
+      "fresh": "Aún sin reducir: le queda más de la mitad de su masa",
+      "reduced": "Reducido: le queda la mitad o menos de su masa",
+      "crit": "Crítico: le queda una décima parte o menos de su masa",
+      "closed": "El agujero ha desaparecido"
+    },
     "out": "ida",
     "back": "vuelta",
-    "flown": "hecha",
-    "removePass": "Quitar esta pasada",
-    "outcome": {
-      "safe": "Masa usada tras esta pasada. El agujero no puede cerrarse en ella.",
-      "risky": "Masa usada tras esta pasada. El agujero podría cerrarse en ella.",
-      "collapse": "Masa usada tras esta pasada. El agujero se cierra en ella."
-    },
-    "strands": "La pasada {{n}} podría cerrar el agujero con {{ship}} al otro lado.",
-    "addPass": "Añadir pasada",
-    "flyNext": "Hacer la siguiente",
-    "flyNextTitle": "{{ship}} pasa: suma {{mass}} a la masa usada",
-    "undoFlown": "Deshacer la hecha",
-    "clear": "Vaciar el plan",
-    "tooHeavy": "Demasiado pesada para este agujero (salto máx. {{max}})"
+    "otherShip": "Otra: {{ship}}",
+    "stepBack": "Un paso atrás",
+    "clear": "Borrar plan",
+    "clearTip": "Quita las naves. Las pasadas y los estados se quedan, así que aún puedes deshacerlos."
   },
   "errorScreen": {
     "title": "Algo salió mal",
@@ -3493,7 +3643,37 @@
     },
     "filter": "Filtrar...",
     "noMatch": "Nada coincide.",
-    "regionVia": "Sistema más cercano: {{system}}"
+    "regionVia": "Sistema más cercano: {{system}}",
+    "warhqHint": "El comerciante de objetos de cada imperio para las campañas: entrega aquí lo que hackees de los alijos Drifter y Rogue.",
+    "empires": {
+      "amarr": "Amarr",
+      "caldari": "Caldari",
+      "gallente": "Gallente",
+      "minmatar": "Minmatar"
+    },
+    "newFolder": "Nueva carpeta",
+    "folderName": "Nombre de la carpeta",
+    "folderNamePlaceholder": "p. ej. Rutas comerciales",
+    "create": "Crear",
+    "renameFolder": "Renombrar carpeta",
+    "deleteFolder": "Eliminar carpeta",
+    "deleteFolderConfirm": "¿Eliminar la carpeta «{{name}}» y sus sistemas? Tu mapa no cambia.",
+    "addSystem": "Añadir un sistema",
+    "system": "Sistema",
+    "systemPlaceholder": "Escribe el nombre de un sistema",
+    "label": "Etiqueta",
+    "labelPlaceholder": "Opcional, p. ej. Vender botín aquí",
+    "pickSystem": "Elige un sistema de la lista.",
+    "add": "Añadir",
+    "editLabel": "Editar etiqueta",
+    "removeFromFolder": "Quitar de la carpeta",
+    "folderEmpty": "Aún no hay sistemas. Añade uno con + o haz clic derecho en un sistema del mapa.",
+    "here": "Estás aquí",
+    "noRoute": "Sin ruta",
+    "folderFull": "Una carpeta admite hasta {{n}} sistemas.",
+    "foldersFull": "Puedes tener hasta {{n}} carpetas.",
+    "addToFolder": "Añadir a carpeta",
+    "addToFolderTitle": "Añadir a {{folder}}"
   },
   "pilots": {
     "feed": "Canales de intel",
@@ -3533,12 +3713,16 @@
     "seenHere": "Pilotos vigilados vistos aquí: {{list}}",
     "suggestions": "Pilotos vistos en tus mapas"
   },
+  "saveFile": {
+    "savedTo": "Guardado en {{path}}",
+    "saved": "{{name}} guardado",
+    "downloaded": "{{name}} descargado (en la carpeta de descargas de tu navegador)"
+  },
   "settingsTransfer": {
     "title": "Tus ajustes",
     "hint": "Guarda todos tus ajustes en un archivo e impórtalo en otro nexum (el de tu corporación o uno autoalojado) para seguir donde lo dejaste. Los tamaños en píxeles y una imagen de fondo subida se quedan en este dispositivo.",
     "export": "Exportar ajustes",
     "import": "Importar ajustes",
-    "exported": "Ajustes guardados en un archivo.",
     "exportFailed": "No se pudieron exportar tus ajustes.",
     "bad": "Eso no es un archivo de ajustes de nexum.",
     "confirm_one": "Este archivo contiene {{count}} ajuste. Importar reemplaza el tuyo donde el archivo tiene uno.",
@@ -3594,5 +3778,91 @@
     "hint": "Mantiene este enlace en sus lados actuales al mover sistemas o redibujar el mapa. Mayús + arrastrar un punto lateral mueve sus enlaces (selecciona antes un enlace para mover solo ese); Mayús + doble clic en un punto lateral bloquea ese lado.",
     "endLocked": "Extremo de conexión bloqueado aquí (punto naranja): esta conexión se queda en este lado. Shift + doble clic de nuevo para desbloquear.",
     "endUnlocked": "Extremo de conexión desbloqueado."
+  },
+  "tour": {
+    "take": "Hacer el recorrido",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "skip": "Saltar recorrido",
+    "done": "Hecho",
+    "more": "Ver más ({{count}})",
+    "moreHint": "Eso es lo básico. ¿Quieres ver cada herramienta más de cerca?",
+    "stepOf": "{{n}} de {{total}}",
+    "learnMore": "Más información",
+    "steps": {
+      "welcome": {
+        "title": "Bienvenido a nexum",
+        "body": "Un mapa de agujeros de gusano compartido para ti y tu corporación. Este recorrido muestra lo principal en un minuto aproximadamente. Usa los botones o las flechas; Esc lo termina en cualquier momento."
+      },
+      "map": {
+        "title": "Tu mapa",
+        "body": "Los sistemas y las conexiones entre ellos. Con el seguimiento de saltos activado, los sistemas se añaden mientras vuelas. Haz clic derecho en un espacio vacío para añadir uno a mano, y arrastra de un sistema a otro para unirlos."
+      },
+      "pilot": {
+        "title": "Tú",
+        "body": "Tu personaje, tu nave y tu sistema actual. Haz clic en el nombre del sistema para encontrarlo en el mapa. Aquí también puedes añadir y cambiar de personaje."
+      },
+      "maps": {
+        "title": "Tus mapas",
+        "body": "Cambia entre mapas y crea otros nuevos. Un mapa de corporación o alianza se comparte con todos sus miembros."
+      },
+      "signatures": {
+        "title": "Firmas",
+        "body": "Haz clic en un sistema para abrir su panel. En EVE, selecciona todo en el escáner de sondas (Ctrl+A), cópialo (Ctrl+C) y pégalo (Ctrl+V) con el sistema abierto para añadir todas las firmas a la vez.",
+        "missing": "Haz clic en cualquier sistema del mapa para ver sus firmas."
+      },
+      "panes": {
+        "title": "Paneles laterales",
+        "body": "Lista de vigilancia, inteligencia, planificador de rutas, cadenas y más. Arrastra un panel para reordenarlo o ábrelo en su propia ventana."
+      },
+      "tools": {
+        "title": "Herramientas",
+        "body": "Tipos de agujero de gusano, muertes recientes, planificador de saltos, d-scan, mapas de calor, salidas de la cadena y opciones del mapa."
+      },
+      "settings": {
+        "title": "Ajustes",
+        "body": "Diseño, colores, firmas y atajos de teclado. Desde aquí puedes repetir este recorrido."
+      },
+      "whChart": {
+        "title": "Tipos de agujero de gusano",
+        "body": "Consulta cualquier tipo: dónde aparece, adónde lleva, la nave más grande que admite, su masa y su duración."
+      },
+      "killLog": {
+        "title": "Muertes recientes",
+        "body": "Las muertes en los sistemas de este mapa, para ver dónde hay problemas."
+      },
+      "jumpPlanner": {
+        "title": "Planificador de saltos",
+        "body": "Planifica rutas de salto para capitales: alcance, atraque, sistemas a evitar o preferir y planes guardados."
+      },
+      "dscan": {
+        "title": "Analizador de d-scan",
+        "body": "Pega un escaneo direccional para ver qué hay ahí fuera, agrupado por tipo de nave, y compártelo con un enlace."
+      },
+      "heatmap": {
+        "title": "Mapas de calor",
+        "body": "Colorea el mapa según la actividad, como muertes o saltos, para ver de un vistazo los sistemas concurridos."
+      },
+      "exits": {
+        "title": "Sistemas útiles y salidas de la cadena",
+        "body": "Los centros comerciales, estaciones y otros sistemas útiles más cercanos y, en la segunda pestaña, las salidas de tu cadena."
+      },
+      "mapOptions": {
+        "title": "Opciones del mapa",
+        "body": "Ordenar y desenredar el diseño, controles del mapa, compartir, marcadores, importar y exportar."
+      },
+      "trackJumps": {
+        "title": "Seguimiento de saltos",
+        "body": "Activado, nexum sigue a tu personaje y añade los sistemas a los que saltas. Desactívalo para volar sin cambiar el mapa."
+      },
+      "search": {
+        "title": "Buscar",
+        "body": "Pulsa Ctrl+K (Cmd+K en Mac) para encontrar cualquier sistema en todos tus mapas."
+      },
+      "help": {
+        "title": "Ayuda",
+        "body": "La guía completa, con explicaciones de todo. ¡Fly safe!"
+      }
+    }
   }
 }

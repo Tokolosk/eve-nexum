@@ -70,6 +70,19 @@ export function parseDefaultRole(raw: string | undefined): DefaultRole {
 }
 const DEFAULT_USER_ROLE = parseDefaultRole(process.env.DEFAULT_USER_ROLE);
 
+// The role every login gets on an OPEN install (no CORP_ID / ALLIANCE_ID).
+// 'admin' (the default, as before) suits a private install for you and your
+// friends. A public install sets 'full': only ADMIN_CHAR_ID is an admin, and
+// admins left over from before are lowered at startup (services/openRoles.ts).
+function parseOpenRole(raw: string | undefined): 'admin' | 'full' {
+  const v = (raw ?? '').trim().toLowerCase();
+  if (v === '' || v === 'admin') return 'admin';
+  if (v === 'full') return 'full';
+  console.warn(`OPEN_LOGIN_ROLE="${raw}" is not 'admin' or 'full', using 'admin'`);
+  return 'admin';
+}
+const OPEN_LOGIN_ROLE = parseOpenRole(process.env.OPEN_LOGIN_ROLE);
+
 // When true, every member of any listed corp can see every corp map regardless
 // of which corp created it. When false (default), corp maps are visible only
 // to members of the corp that created them — Corp A's chain is invisible to
@@ -189,6 +202,7 @@ export const config = {
   adminCharId:         ADMIN_CHAR_ID,
   // Role new users start at on a restricted instance (default 'readonly').
   defaultUserRole:     DEFAULT_USER_ROLE,
+  openLoginRole:       OPEN_LOGIN_ROLE,
   reportsCharId:       REPORTS_CHAR_ID && Number.isInteger(REPORTS_CHAR_ID) && REPORTS_CHAR_ID > 0 ? REPORTS_CHAR_ID : null,
   corpMapExpireDays:   CORP_MAP_TIME,
   trustProxy:          TRUST_PROXY,
@@ -256,6 +270,27 @@ export const config = {
     // re-reads the same page; 15 minutes just keeps the lag after the cache
     // expires short. The corp-wallet rate limit is 300 per 15 min.
     pollMinutes:  intEnv(process.env.ISK_MAPS_POLL_MINUTES, 15, 1),
+  },
+  // ── Corp adverts (unrestricted installs only) ───────────────────────────────
+  // A banner, bottom right of the map, that cycles paid corp adverts (one a
+  // minute) with "how to advertise here" at least every third slot. A corp
+  // buys ADS_DAYS of adverts per ADS_PRICE paid from its corp wallet to the
+  // ISK-for-maps corp; the ISK-for-maps wallet reader spots the transfer, so
+  // this needs ISK_MAPS_ENABLED and its reader as well. OFF by default and
+  // never on a corp or alliance install, however the env is set.
+  ads: {
+    enabled:  /^(1|true|yes|on)$/i.test(process.env.ADS_ENABLED ?? '')
+              && CORP_IDS.length === 0 && ALLIANCE_IDS.length === 0,
+    priceIsk: Math.max(1, Number(process.env.ADS_PRICE ?? 500_000_000)),
+    days:     intEnv(process.env.ADS_DAYS, 30, 1),
+    // A pilot can hide the adverts for their whole account: each
+    // ADS_FREE_PRICE donated (from their own wallet, with "Hide adverts" chosen
+    // in nexum first) buys ADS_FREE_DAYS.
+    freePriceIsk: Math.max(1, Number(process.env.ADS_FREE_PRICE ?? 100_000_000)),
+    freeDays:     intEnv(process.env.ADS_FREE_DAYS, 30, 1),
+    // Most corp adverts in the rotation at once. More corps wait in a queue,
+    // and their paid days only start counting when they get a spot.
+    maxLive:      intEnv(process.env.ADS_MAX_LIVE, 10, 1),
   },
   // Cadence (minutes) of the login-access re-validation sweep, which evicts live
   // sessions the current gate no longer permits (standings toggled off/tightened,

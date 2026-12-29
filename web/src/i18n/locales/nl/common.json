@@ -163,6 +163,7 @@
       "users": "Gebruikers",
       "access": "Toegang",
       "maps": "Kaarten",
+      "ads": "Advertenties",
       "reports": "Rapporten",
       "discord": "Discord",
       "audit": "Auditlogboek",
@@ -483,6 +484,30 @@
         "not_configured": "Niet verbonden: ISK voor kaarten is op deze server niet ingesteld.",
         "unknown": "Niet verbonden: er ging iets mis. Probeer het opnieuw."
       }
+    },
+    "ads": {
+      "title": "Corp-advertenties",
+      "hint": "Corps vragen aan via de advertentiebanner met een slogan en website, en krijgen {{days}} dagen in de banner per {{amount}} ISK vanuit hun corp-wallet naar de ISK-voor-kaarten-corp. Een advertentie loopt zodra hij betaald is en hier is goedgekeurd.",
+      "none": "Nog geen corp heeft aangevraagd of betaald.",
+      "colCorp": "Corporation",
+      "colUntil": "Loopt tot",
+      "colPaid": "Betaalde ISK",
+      "colTagline": "Slogan",
+      "running": "(loopt)",
+      "ended": "(afgelopen)",
+      "suspended": "(verwijderd)",
+      "noTagline": "geen",
+      "pending": "Wacht:",
+      "approve": "Goedkeuren",
+      "reject": "Afwijzen",
+      "clearTagline": "Slogan en website weghalen",
+      "suspend": "Verwijderen",
+      "resume": "Terugzetten",
+      "grant": "{{days}} dagen geven",
+      "grantPlaceholder": "Corporation-ID",
+      "notPaid": "(nog niet betaald)",
+      "spots": "{{live}} van {{max}} plekken in gebruik, {{waiting}} wachtend. De dagen van een wachtende corp tellen pas als hij een plek krijgt (ADS_MAX_LIVE bepaalt het aantal).",
+      "queued": "(wacht, start rond {{date}})"
     },
     "flags": {
       "title": "Markeringsvoorinstellingen",
@@ -827,6 +852,7 @@
         "hub": "Handelshubs",
         "hub2": "Andere handelshubs",
         "blueloot": "Blue-loot-kopers",
+        "warhq": "Oorlogshoofdkwartieren van de rijken",
         "a0": "A0-systemen",
         "highsec": "High-sec",
         "lowsec": "Low-sec",
@@ -945,6 +971,7 @@
     "guidanceDangerHome": "De volgende passage laat het gat waarschijnlijk instorten — je roller eindigt thuis.",
     "undoPass": "Passage ongedaan maken",
     "reset": "Opnieuw instellen",
+    "planInUse": "Het rolplan is in gebruik: vlieg de passes van daaruit, zodat iedereen die rolt elke pass ziet.",
     "otherShips": "Andere schepen gepasseerd",
     "jumpLog": {
       "title": "Sprongenlogboek",
@@ -1084,12 +1111,12 @@
     "connectToDone": "{{from}} verbonden met {{to}}",
     "removeSystems": "{{count}} systemen verwijderen",
     "removeOrphans": "Verweesde systemen verwijderen ({{count}})",
-    "removeOrphansConfirm": "{{count}} verweesd(e) systeem(en) verwijderen? Deze hebben geen geldige verbinding (geen, of alleen verbroken verbindingen), of zijn door een verbroken verbinding van thuis afgesneden. Thuis-, vergrendelde en bewaarde systemen, en systemen die je watchlist noemt, blijven staan. Dit kan ongedaan worden gemaakt.",
+    "removeOrphansConfirm": "{{count}} verweesd(e) systeem(en) verwijderen? Deze hebben geen geldige verbinding (geen, of alleen verbroken verbindingen), of zijn door een verbroken verbinding van thuis afgesneden. Thuis-, vergrendelde en bewaarde systemen, en systemen die je watchlist noemt, blijven staan. De signaturen die ernaartoe leiden, verdwijnen ook. Dit kan ongedaan worden gemaakt.",
     "keyDeleteConfirmOne": "{{name}} verwijderen? Dit kan ongedaan worden gemaakt.",
     "keyDeleteConfirmMany": "{{count}} systemen verwijderen? Dit kan ongedaan worden gemaakt.",
     "removeStranded": "Systemen zonder route naar thuis verwijderen ({{count}})",
     "removeStrandedNoHome": "Systemen zonder route naar thuis verwijderen (stel eerst een thuis in)",
-    "removeStrandedConfirm": "{{count}} systeem(en) zonder route terug naar {{home}} verwijderen? Thuis-, vergrendelde en bewaarde systemen, en systemen die je watchlist noemt, blijven staan. Dit is een bulkverwijdering — ongedaan maken herstelt ze één voor één, en alleen de laatste 50 verwijderingen worden bewaard.",
+    "removeStrandedConfirm": "{{count}} systeem(en) zonder route terug naar {{home}} verwijderen? Thuis-, vergrendelde en bewaarde systemen, en systemen die je watchlist noemt, blijven staan. De signaturen die ernaartoe leiden, verdwijnen ook. Dit is een bulkverwijdering — ongedaan maken herstelt ze één voor één, en alleen de laatste 50 verwijderingen worden bewaard.",
     "addSystem": "Systeem toevoegen",
     "addAdjacent": "Aangrenzend toevoegen",
     "addAdjacentLoading": "Laden...",
@@ -1231,6 +1258,67 @@
     "contributed": "Je hebt {{amount}} ISK bijgedragen.",
     "toNext": "Nog {{amount}} ISK voor de volgende {{maps}}.",
     "loadFailed": "Kon je donatiegegevens niet laden."
+  },
+  "ads": {
+    "label": "Corp-advertenties",
+    "tag": "Advertentie",
+    "tagTooltip": "Adverteer hier met je corp",
+    "openCorp": "{{corp}} op EveWho",
+    "howtoTitle": "Adverteer hier met je corp",
+    "howtoLine": "{{amount}} ISK voor {{days}} dagen. Klik om te zien hoe.",
+    "modal": {
+      "title": "Adverteer met je corp",
+      "intro": "Zet je corp in beeld bij elke piloot die nexum gebruikt. {{amount}} ISK koopt {{days}} dagen in de banner rechtsonder op de kaart. Advertenties wisselen elkaar af, elk een minuut.",
+      "step1": "Vul hieronder je advertentie in: een slogan en de website van je corp.",
+      "step2": "Geef vanuit je corp-wallet {{amount}} ISK aan {{corp}}.",
+      "step3": "Je advertentie start zodra de betaling binnen is (tot ongeveer een uur) en een admin hem heeft goedgekeurd.",
+      "recipient": "Versturen naar",
+      "copyCorp": "Corporationnaam kopiëren",
+      "corpWallet": "Het moet uit de corporation-wallet komen, waarvoor een director of een piloot met de Accountant-rol nodig is. ISK uit de eigen wallet van een piloot betaalt geen advertentie.",
+      "timing": "EVE publiceert corporation-portemonnees eens per uur, dus het kan tot een uur duren voordat je advertentie verschijnt.",
+      "renew": "Betaal opnieuw voordat hij afloopt en er komen nog {{days}} dagen bij aan het eind. Kleinere betalingen tellen op.",
+      "rules": "Je advertentie toont het logo, de naam en de ticker van je corp en je slogan. Klikken opent je website, of je corp op EveWho als je er geen gaf. Advertenties die de regels breken kunnen worden verwijderd.",
+      "yourCorp": "Je corp",
+      "noAdvert": "Je corp heeft nog niet aangevraagd.",
+      "suspended": "De advertentie van je corp is door een admin verwijderd.",
+      "runsUntil": "De advertentie van je corp loopt tot {{date}}.",
+      "ended": "De advertentie van je corp is op {{date}} afgelopen.",
+      "notYet": "Je corp heeft een deel van een advertentie betaald.",
+      "balance": "{{amount}} ISK betaald voor de volgende.",
+      "tagline": "Slogan",
+      "taglinePlaceholder": "bijv. Nullsec-PvP-corp, we werven nieuwe piloten",
+      "notPaid": "Nog niet betaald.",
+      "noCorp": "Je moet in een corp zitten om te adverteren.",
+      "website": "Website",
+      "websitePlaceholder": "https://jouw-corp.example.com",
+      "websiteHint": "Optioneel. Klikken op je advertentie opent hem.",
+      "live": "Nu te zien: \"{{tagline}}\", {{website}}.",
+      "pending": "Wacht op goedkeuring: \"{{tagline}}\", {{website}}.",
+      "review": "Een admin controleert elke slogan en website voordat ze te zien zijn.",
+      "apply": "Aanvraag versturen",
+      "applied": "Verstuurd. Een admin controleert hem voordat hij te zien is.",
+      "applyFailed": "Kon niet worden verstuurd. Probeer het opnieuw.",
+      "badWebsite": "Dat is geen webadres. Gebruik er een zoals https://jouw-corp.example.com.",
+      "empty": "Voeg een slogan of website toe.",
+      "withdraw": "Intrekken",
+      "spots": "{{live}} van {{max}} advertentieplekken in gebruik.",
+      "waiting": "Wachtend op een plek: {{count}}.",
+      "often": "Met je corp in de rotatie is elke advertentie ongeveer elke {{minutes}} minuten een minuut te zien.",
+      "full": "Alle plekken zijn bezet: een corp die nu betaalt start rond {{date}}, en haar {{days}} dagen tellen pas vanaf dan.",
+      "queuedMine": "Je corp wacht op een plek: hij start rond {{date}}. De dagen tellen pas vanaf dan."
+    },
+    "openSite": "{{corp}} bezoeken op {{site}}",
+    "free": {
+      "title": "Advertenties verbergen",
+      "intro": "{{amount}} ISK verbergt de advertenties {{days}} dagen lang, voor jou en elke character op je account. ISK die hiervoor gegeven wordt, verhoogt je kaartlimiet niet.",
+      "until": "Advertenties verborgen tot {{date}}.",
+      "balance": "{{amount}} ISK gegeven voor het volgende blok.",
+      "switch": "Mijn donaties verbergen advertenties (in plaats van kaarten te kopen)",
+      "onHint": "Geef nu {{amount}} ISK vanuit je eigen wallet aan {{corp}}. De advertenties verdwijnen binnen ongeveer een uur. Zet dit uit als donaties weer kaarten moeten kopen.",
+      "offHint": "Zet dit aan voordat je doneert. Eerdere donaties houden hun doel.",
+      "failed": "Kon niet worden opgeslagen. Probeer het opnieuw.",
+      "notMaps": "Je donaties staan op advertenties verbergen en kopen dus geen kaarten. Zet hieronder 'Mijn donaties verbergen advertenties' uit om kaarten te kopen."
+    }
   },
   "ghostTier": {
     "hisec": "Te vinden in high-sec",
@@ -1435,6 +1523,10 @@
         "title": "Rolcalculator",
         "desc": "Plan en volg het instorten van een gat vanuit het verbindingspaneel. De calculator modelleert de massamarge van ±10% en voorspelt per passage of die veilig is, het gat kan laten instorten of het zeker laat instorten, uitgaand van het slechtste geval. Definieer een rollerschip (massa koud en met prop aan, of haal het schip waarin je vliegt op uit ESI), loop de passages door met zijkantregistratie die waarschuwt voordat een passage je aan de overzijde achterlaat, en zie een schatting van \"nog ≈ N passages\". De cumulatieve massa wordt live gedeeld met iedereen die het gat bekijkt."
       },
+      "rollPlanner": {
+        "title": "Gedeelde rolplanner",
+        "desc": "Voeg de schepen toe die een gat rollen en hij stelt elke pass voor: welk schip, naar buiten of terug, warm of koud. Hij stuurt nooit een schip op een pass die het gat achter hem kan sluiten, leert de echte massa van het gat uit wat het na elke pass laat zien (vers, gereduceerd, crit) en houdt per schip een polarisatietimer van 5 minuten bij. Eén plan per verbinding, live voor iedereen die rolt. Getest op duizenden gesimuleerde rolls zonder gestrand schip."
+      },
       "whPicker": {
         "title": "Kiezer voor wormgattypes",
         "desc": "Doorzoekbare popover om het exacte wormgattype aan een verbinding toe te kennen. De snelle info over statics laat bij het zweven de klasse van de bestemming, de massa en de levensduur zien."
@@ -1569,7 +1661,7 @@
       },
       "presence": {
         "title": "Aanwezigheid van pilots",
-        "desc": "Zie waar iedereen die dezelfde kaart bekijkt nu is — een blauwe stip (met de naam van de pilot bij zweven) markeert het huidige systeem van elke andere kijker, live terwijl ze springen. Dit geldt voor iedereen die de kaart open heeft, niet alleen je fleet; het is optioneel en er wordt niets opgeslagen."
+        "desc": "Zie waar iedereen die dezelfde kaart bekijkt nu is — een blauwe stip (met de naam van de pilot bij zweven) markeert het huidige systeem van elke andere kijker, live terwijl ze springen. Dit geldt voor iedereen die de kaart open heeft, niet alleen je fleet; het is optioneel en er wordt niets opgeslagen. Met 'Ieders sprongen volgen' in Kaartbediening wordt het systeem van wie het laatst sprong voor je geselecteerd."
       },
       "onlineStatus": {
         "title": "Online-status",
@@ -1834,7 +1926,7 @@
       }
     },
     "footer": "EVE Online en het EVE-logo zijn geregistreerde handelsmerken van CCP hf. Alle rechten wereldwijd voorbehouden. Nexum is een tool van derden en is niet verbonden met of goedgekeurd door CCP hf. · <license>Licentie en EVE IP-vermelding</license>",
-    "desktopBody": "Nexum bestaat ook als desktop-app voor Windows en Linux. Het is dezelfde Nexum, met je login, kaarten en instellingen, plus functies die een browser niet kan bieden: de app kan EVE's eigen logbestanden op je computer lezen en boven het spel blijven. Alles in dit deel vraagt de desktop-app; alles hierboven werkt in beide.",
+    "desktopBody": "Nexum bestaat ook als desktop-app voor Windows, macOS en Linux. Het is dezelfde Nexum, met je login, kaarten en instellingen, plus functies die een browser niet kan bieden: de app kan EVE's eigen logbestanden op je computer lezen en boven het spel blijven. Alles in dit deel vraagt de desktop-app; alles hierboven werkt in beide.",
     "desktopFeatures": {
       "logJumps": {
         "title": "Directe sprongvolging",
@@ -1874,15 +1966,15 @@
       }
     },
     "desktopSoon": "Binnenkort",
-    "desktopSoonBody": "De Nexum-desktop-app voor Windows en Linux: directe sprongvolging uit de logs van EVE, intelkanalen op je kaart, dreigingswaarschuwingen en meer.",
+    "desktopSoonBody": "De Nexum-desktop-app voor Windows, macOS en Linux: directe sprongvolging uit de logs van EVE, intelkanalen op je kaart, dreigingswaarschuwingen en meer.",
     "desktopSoonLink": "Bekijk wat hij toevoegt",
     "desktopOut": "Nu beschikbaar",
     "desktopDownloadLink": "Downloaden",
-    "desktopMacNote": "macOS: de app is nog niet ondertekend, dus voer na installatie één keer dit uit in Terminal:",
+    "desktopMacNote": "macOS: Nexum is ondertekend door de makers, niet door Apple, dus macOS blokkeert het de eerste keer. Open het één keer, ga dan naar Systeeminstellingen > Privacy en beveiliging en klik op 'Open toch'. Zegt macOS dat de app beschadigd is, voer dan in plaats daarvan één keer dit uit in Terminal:",
     "desktopAllDownloads": "Alle downloads (.deb, .rpm) en release-opmerkingen",
     "desktopWinNote": "Windows: de knop opent Nexum in de Microsoft Store, die het zonder waarschuwing installeert en up-to-date houdt.",
     "desktopHeroTitle": "Nexum is nu een desktop-app",
-    "desktopHeroBody": "Een enorme stap voor verkenning: je sprongen vastgelegd uit de eigen logs van EVE zodra ze gebeuren, je intelkanalen op de kaart, dreigingsmeldingen met geluid en stem, een overlay boven het spel, en scans die geplakt worden zodra je ze kopieert. Gratis, voor Windows en Linux.",
+    "desktopHeroBody": "Een enorme stap voor verkenning: je sprongen vastgelegd uit de eigen logs van EVE zodra ze gebeuren, je intelkanalen op de kaart, dreigingsmeldingen met geluid en stem, een overlay boven het spel, en scans die geplakt worden zodra je ze kopieert. Gratis, voor Windows, macOS en Linux.",
     "desktopHeroMore": "Bekijk alles wat ze toevoegt",
     "desktopWinInstaller": "Of download het installatieprogramma (niet ondertekend: Windows kan zeggen dat het je pc heeft beschermd; kies Meer informatie, dan Toch uitvoeren)."
   },
@@ -1898,7 +1990,8 @@
     "centerOnMe": "Centreren op mijn locatie",
     "redraw": "Kaart opnieuw tekenen",
     "redrawUndo": "Ongedaan maken",
-    "redrawTooltip": "De hele keten als boom uitzetten: home eerst, vertakkingen in kolommen.",
+    "redrawTooltipOwn": "De hele keten als boom uitzetten: home eerst, vertakkingen in kolommen. Hij groeit {{direction}}, jouw richting in Instellingen.",
+    "redrawTooltipMap": "De hele keten als boom uitzetten: home eerst, vertakkingen in kolommen. Hij groeit {{direction}}: deze kaart heeft een eigen richting die de jouwe overschrijft (wijzig die bij de kaartbediening).",
     "autoRedrawOn": "Auto-hertekenen: aan",
     "autoRedrawOff": "Auto-hertekenen: uit",
     "autoRedrawTooltip": "De keten na elke sprong opnieuw tekenen, voor iedereen op deze kaart. Hij groeit {{direction}}.",
@@ -2069,6 +2162,8 @@
     "browserNotifications": "Browsermeldingen",
     "canvasNotFound": "Kon het kaartcanvas niet vinden",
     "centerOnJump": "Opnieuw centreren bij een sprong",
+    "followAnyJump": "Ieders sprongen volgen",
+    "followAnyJumpHint": "Als iemand op deze kaart springt, wordt zijn nieuwe systeem geselecteerd (en gecentreerd, met 'Opnieuw centreren bij een sprong'). Niet terwijl je typt.",
     "centerOnSelect": "Opnieuw centreren bij selecteren",
     "closeOptions": "Kaartopties sluiten",
     "collapseGrace": "Uitsteltijd na instorten",
@@ -2362,6 +2457,7 @@
     "untangleLayoutBusy": "Ontwarren…",
     "untangleLayoutDone": "{{n}} systeem(en) ontward",
     "untangleLayoutFailed": "Ontwarren mislukt",
+    "layoutBusy": "Deze kaart wordt al geordend of de server is bezet. Probeer het zo opnieuw.",
     "untangleLayoutTooLarge": "Deze kaart is te groot om te ontwarren (meer dan {{max}} systemen)",
     "untangleLayoutTooltip": "Herschik op basis van verbindingen (niet van geografie) om verbonden systemen bij elkaar te trekken en kruisende lijnen korter te maken",
     "updateSettingFailed": "Instelling bijwerken mislukt",
@@ -2467,7 +2563,7 @@
     "mapLayoutPilot": "Instelling van elke piloot",
     "mapLayoutHint": "Hoe nieuwe systemen op deze kaart worden geplaatst, voor iedereen erop. Anders geldt de instelling van elke piloot.",
     "autoRedraw": "Na elke sprong automatisch hertekenen",
-    "placementOverridden": "Deze kaart heeft een eigen indeling, die daar de jouwe vervangt.",
+    "placementOverridden": "Deze kaart gebruikt een eigen indeling ({{layout}}), ingesteld onder Kaartindeling in Kaartbediening. Je keuze hieronder geldt voor kaarten die het aan elke piloot overlaten.",
     "orgTheme": {
       "corp": "Corp-thema",
       "corpNamed": "Corp-thema: {{name}}",
@@ -2490,6 +2586,13 @@
       "jumps_other": "{{count}} sprongen of meer van home",
       "unused": "Na ongebruikt sinds",
       "hint": "Gate-verbindingen verlopen niet zoals wormholes, dus routes ver van home stapelen zich op. Staat dit aan, dan worden gate-verbindingen zo ver weg verwijderd zodra er een tijd niemand doorheen is gesprongen, samen met systemen die daardoor geen verbinding meer hebben. Home, vergrendelde en bewaarde systemen blijven. Vereist een homesysteem."
+    },
+    "sigMaxAge": {
+      "label": "Oude signatures verwijderen",
+      "off": "Uit",
+      "days_one": "{{count}} dag niet gezien",
+      "days_other": "{{count}} dagen niet gezien",
+      "hint": "Signatures (sites en wormholes) die zo lang niemand opnieuw heeft geplakt of bewerkt, worden verwijderd, zodat systemen die niemand opnieuw scant geen maandenoude rijen houden. Combat sites kunnen tot 30 dagen blijven. Signatures waarop een verbinding rust, worden aan die verbinding overgelaten."
     }
   },
   "mass": {
@@ -2751,14 +2854,21 @@
     "bookmarkCopied": "Gekopieerd: {{name}}",
     "bookmarkCopyFailed": "Kopiëren naar klembord mislukt",
     "chainReserve": "Geef dit gat het volgende ketennummer en kopieer de bookmark",
+    "chainWhichHole": "Dit systeem krijgt zijn ketennummer zodra je zegt door welk gat je hierheen bent gesprongen. Klik om te antwoorden.",
     "chainNumbered": "Ketennummer {{label}}: klik om de bookmark te kopiëren",
-    "chainReservedClear": "Ketennummer {{label}}, gereserveerd: klik om de bookmark te kopiëren, rechtsklik om het nummer terug te geven",
+    "chainReservedClear": "Ketennummer {{label}}, gereserveerd: klik om de bookmark te kopiëren, dubbelklik om het nummer te wijzigen, rechtsklik om het terug te geven",
     "chainNumberAll": "Alles nummeren",
     "chainNumberAllHint": "Reserveer ketennummers voor elk gat zonder nummer: statics eerst, daarna op signature-ID",
     "chainNumberedAll": "Gereserveerde ketennummers: {{count}}",
     "chainCleared": "Nummer {{label}} teruggegeven",
     "chainReserveFailed": "Kon geen ketennummer reserveren",
     "chainClearFailed": "Kon het ketennummer niet wissen",
+    "chainChanged": "Ketennummer gewijzigd in {{label}}",
+    "chainInUse": "{{label}} is al in gebruik op deze kaart",
+    "chainNotChild": "{{label}} is geen nummer voor een gat uit dit systeem",
+    "chainJumped": "Door dit gat is al gesprongen: wijzig in plaats daarvan het nummer van het systeem",
+    "chainChangeFailed": "Kon het ketennummer niet wijzigen",
+    "chainEditLabel": "Ketennummer",
     "colType": "Groep",
     "colWh": "Type",
     "colLeadsTo": "Leidt naar",
@@ -3054,7 +3164,8 @@
     "add": "Aan volglijst toevoegen",
     "appeared": "Volglijst: {{name}} ({{marker}}) staat op de kaart",
     "notifTitle": "Overeenkomst in volglijst",
-    "duplicate": "Staat al in de volglijst"
+    "duplicate": "Staat al in de volglijst",
+    "noGroup": "Geen groep"
   },
   "waypoint": {
     "setDestination": "Bestemming instellen",
@@ -3297,34 +3408,73 @@
     "readOnly": "Je kunt deze kaart bekijken maar er niets aan toevoegen.",
     "locked": "Deze kaart is vergrendeld, dus er wordt niets aan toegevoegd.",
     "add": "Aan kaart toevoegen",
+    "onOther": "Het staat ook op: {{maps}}",
+    "switch": "Kaart wisselen",
+    "switchTo": "Naar {{map}} gaan",
     "hide": "Verbergen"
   },
   "scanPaste": {
     "otherCharacter": "Scan niet geplakt: alleen scans uit het EVE-venster van {{name}} worden gebruikt (instellingen van de Nexum-app)."
   },
   "rollPlan": {
-    "title": "Sprongplan",
+    "title": "Rolplan",
+    "shared": "Gedeeld met iedereen op deze map. Voeg de schepen toe die rollen, vlieg de voorgestelde pass en tik dan aan wat het gat laat zien.",
     "addShip": "Schip toevoegen",
     "myRoller": "Mijn roller: {{name}} ({{cold}}/{{hot}})",
+    "pasteFit": "Fit plakken…",
+    "fitHint": "Plak een fit uit het fittingvenster van EVE of uit pyfa",
+    "fitLoading": "Scheepsgegevens laden…",
+    "fitResult": "{{ship}}: {{cold}} koud, {{hot}} warm.",
+    "fitNoProp": "Geen afterburner of microwarpdrive, dus warm is gelijk aan koud.",
+    "fitNoHeader": "Begin met de scheepsregel, zoals [Dominix, Roller].",
+    "fitUnknownShip": "nexum kent geen schip met de naam \"{{ship}}\". Controleer of de eerste regel het schip is, zoals [Dominix, Roller].",
+    "fitAdd": "Schip toevoegen",
+    "fitCancel": "Annuleren",
     "removeShip": "{{name}} verwijderen",
-    "ship": "Schip",
-    "toggleHeat": "Wisselen tussen koud en heet",
-    "out": "heen",
-    "back": "terug",
-    "flown": "gevlogen",
-    "removePass": "Deze sprong verwijderen",
-    "outcome": {
-      "safe": "Gebruikte massa na deze sprong. Het gat kan hierbij niet dichtgaan.",
-      "risky": "Gebruikte massa na deze sprong. Het gat kan hierbij dichtgaan.",
-      "collapse": "Gebruikte massa na deze sprong. Het gat gaat hierbij dicht."
+    "atHome": "Aan de thuiszijde",
+    "atFar": "Aan de overzijde",
+    "polarized": "Gepolariseerd: dit schip kan pas weer deze kant op als de timer afloopt",
+    "flyOut": "{{ship}} gaat {{heat}} naar buiten: voegt {{mass}} toe",
+    "flyBack": "{{ship}} komt {{heat}} terug: voegt {{mass}} toe",
+    "finisher": "Mag achterblijven",
+    "finisherTip": "Crit-finisher: een schip dat je graag aan de overzijde achterlaat. Het plan stuurt het alleen als niets anders veilig is.",
+    "range": "Echt totaal: {{lo}} tot {{hi}} (opgegeven ±10%)",
+    "rangeNarrowed": "Echt totaal: {{lo}} tot {{hi}} (uit wat het gat heeft laten zien)",
+    "conflict": "Wat het gat heeft laten zien klopt niet (er is massa doorgegaan die niet is geteld, of er is per ongeluk een status aangetikt). Tot dat is opgelost gelden de opgegeven ±10%: gebruik Een stap terug.",
+    "saveConflict": "Iemand anders wijzigde het rolplan op hetzelfde moment, dus je wijziging is niet opgeslagen. Nu staat die van de ander erin: controleer het en probeer het opnieuw.",
+    "next": "Volgende:",
+    "nextOut": "{{ship}} naar buiten {{heat}} ({{mass}})",
+    "nextBack": "{{ship}} terug {{heat}} ({{mass}})",
+    "cantClose": "Het gat kan bij deze pass niet sluiten.",
+    "mayClose": "Ongeveer {{pct}}% kans dat het gat bij deze pass sluit, met iedereen thuis.",
+    "willClose": "Het gat sluit bij deze pass, met iedereen thuis.",
+    "finisherGo": "Niets anders is veilig: de finisher gaat. Hij blijft misschien aan de overzijde achter.",
+    "waitFor": "Gepolariseerd: wacht {{time}}.",
+    "flown": "Gevlogen",
+    "noShips": "Voeg de schepen toe die dit gat rollen om een plan te krijgen.",
+    "stop": "Stop: met deze schepen is geen enkele pass veilig. Elke pass kan het gat sluiten met een schip aan de overzijde. Voeg een lichter schip toe, of een schip dat mag achterblijven.",
+    "check": "Er is meer massa doorgegaan dan dit gat aankan. Controleer het gat: tik aan wat het laat zien.",
+    "closedHome": "Het gat is gesloten, iedereen is thuis.",
+    "closedStranded": "Het gat is gesloten, met {{ships}} aan de overzijde.",
+    "shows": "Het gat laat zien:",
+    "state": {
+      "fresh": "Vers",
+      "reduced": "Gereduceerd",
+      "crit": "Crit",
+      "closed": "Dicht"
     },
-    "strands": "Sprong {{n}} kan het gat sluiten terwijl {{ship}} aan de overkant is.",
-    "addPass": "Sprong toevoegen",
-    "flyNext": "Volgende vliegen",
-    "flyNextTitle": "{{ship}} springt: {{mass}} erbij in de gebruikte massa",
-    "undoFlown": "Gevlogen ongedaan maken",
+    "stateTip": {
+      "fresh": "Nog niet gereduceerd: meer dan de helft van de massa over",
+      "reduced": "Gereduceerd: de helft van de massa of minder over",
+      "crit": "Kritiek: een tiende van de massa of minder over",
+      "closed": "Het gat is weg"
+    },
+    "out": "naar buiten",
+    "back": "terug",
+    "otherShip": "Ander: {{ship}}",
+    "stepBack": "Een stap terug",
     "clear": "Plan wissen",
-    "tooHeavy": "Te zwaar voor dit gat (max. sprongmassa {{max}})"
+    "clearTip": "Verwijdert de schepen. De passages en toestanden blijven, zodat je ze nog kunt terugnemen."
   },
   "errorScreen": {
     "title": "Er ging iets mis",
@@ -3493,7 +3643,37 @@
     },
     "filter": "Filteren...",
     "noMatch": "Niets gevonden.",
-    "regionVia": "Dichtstbijzijnde systeem: {{system}}"
+    "regionVia": "Dichtstbijzijnde systeem: {{system}}",
+    "warhqHint": "De itemhandelaar van elk rijk voor de campagnes: lever hier in wat je uit Drifter- en Rogue-caches hackt.",
+    "empires": {
+      "amarr": "Amarr",
+      "caldari": "Caldari",
+      "gallente": "Gallente",
+      "minmatar": "Minmatar"
+    },
+    "newFolder": "Nieuwe map",
+    "folderName": "Mapnaam",
+    "folderNamePlaceholder": "bijv. Handelsroutes",
+    "create": "Maken",
+    "renameFolder": "Map hernoemen",
+    "deleteFolder": "Map verwijderen",
+    "deleteFolderConfirm": "De map \"{{name}}\" en de systemen erin verwijderen? Je kaart blijft ongewijzigd.",
+    "addSystem": "Systeem toevoegen",
+    "system": "Systeem",
+    "systemPlaceholder": "Typ een systeemnaam",
+    "label": "Label",
+    "labelPlaceholder": "Optioneel, bijv. Buit hier verkopen",
+    "pickSystem": "Kies een systeem uit de lijst.",
+    "add": "Toevoegen",
+    "editLabel": "Label bewerken",
+    "removeFromFolder": "Uit map verwijderen",
+    "folderEmpty": "Nog geen systemen. Voeg er een toe met + of klik met rechts op een systeem op de kaart.",
+    "here": "Je bent hier",
+    "noRoute": "Geen route",
+    "folderFull": "Een map bevat maximaal {{n}} systemen.",
+    "foldersFull": "Je kunt maximaal {{n}} mappen hebben.",
+    "addToFolder": "Aan map toevoegen",
+    "addToFolderTitle": "Toevoegen aan {{folder}}"
   },
   "pilots": {
     "feed": "Intelkanalen",
@@ -3533,12 +3713,16 @@
     "seenHere": "Gevolgde piloten hier gezien: {{list}}",
     "suggestions": "Piloten gezien op je kaarten"
   },
+  "saveFile": {
+    "savedTo": "Opgeslagen in {{path}}",
+    "saved": "{{name}} opgeslagen",
+    "downloaded": "{{name}} gedownload (naar de downloadmap van je browser)"
+  },
   "settingsTransfer": {
     "title": "Je instellingen",
     "hint": "Sla al je instellingen op in een bestand en importeer het in een andere nexum (die van je corp of een zelf gehoste) om verder te gaan waar je was. Pixelgroottes en een geüploade achtergrondafbeelding blijven op dit apparaat.",
     "export": "Instellingen exporteren",
     "import": "Instellingen importeren",
-    "exported": "Instellingen opgeslagen in een bestand.",
     "exportFailed": "Je instellingen konden niet worden geëxporteerd.",
     "bad": "Dat is geen nexum-instellingenbestand.",
     "confirm_one": "Dit bestand bevat {{count}} instelling. Importeren vervangt de jouwe waar het bestand er een heeft.",
@@ -3594,5 +3778,91 @@
     "hint": "Houdt deze verbinding op de huidige kanten als systemen verschuiven of de kaart opnieuw wordt getekend. Shift + slepen van een zijpunt verplaatst de verbindingen ervan (selecteer eerst één verbinding om alleen die te verplaatsen); Shift + dubbelklik op een zijpunt vergrendelt die kant.",
     "endLocked": "Verbindingseinde hier vergrendeld (oranje punt): deze verbinding blijft aan deze kant. Shift + dubbelklik nogmaals om te ontgrendelen.",
     "endUnlocked": "Verbindingseinde ontgrendeld."
+  },
+  "tour": {
+    "take": "Rondleiding starten",
+    "next": "Volgende",
+    "back": "Terug",
+    "skip": "Rondleiding overslaan",
+    "done": "Klaar",
+    "more": "Meer laten zien ({{count}})",
+    "moreHint": "Dat waren de basics. Wil je elk hulpmiddel beter bekijken?",
+    "stepOf": "{{n}} van {{total}}",
+    "learnMore": "Meer weten",
+    "steps": {
+      "welcome": {
+        "title": "Welkom bij nexum",
+        "body": "Een gedeelde wormhole-kaart voor jou en je corp. Deze rondleiding laat in ongeveer een minuut de belangrijkste onderdelen zien. Gebruik de knoppen of pijltjestoetsen; Esc stopt hem altijd."
+      },
+      "map": {
+        "title": "Je kaart",
+        "body": "Systemen en de verbindingen ertussen. Met sprongregistratie aan worden systemen toegevoegd terwijl je vliegt. Klik met rechts op een lege plek om er zelf een toe te voegen, en sleep van het ene systeem naar het andere om ze te verbinden."
+      },
+      "pilot": {
+        "title": "Jij",
+        "body": "Je personage, schip en huidige systeem. Klik op de systeemnaam om het op de kaart te vinden. Hier voeg je ook personages toe en wissel je ertussen."
+      },
+      "maps": {
+        "title": "Je kaarten",
+        "body": "Wissel tussen kaarten en maak nieuwe aan. Een corp- of alliance-kaart wordt gedeeld met iedereen die erop zit."
+      },
+      "signatures": {
+        "title": "Signatures",
+        "body": "Klik op een systeem om het paneel te openen. Selecteer in EVE alles in de probe scanner (Ctrl+A), kopieer het (Ctrl+C) en plak het (Ctrl+V) met het systeem open om alle signatures in één keer toe te voegen.",
+        "missing": "Klik op een systeem op de kaart om de signatures te zien."
+      },
+      "panes": {
+        "title": "Zijpanelen",
+        "body": "Watchlist, intel, routeplanner, chains en meer. Sleep een paneel om de volgorde te wijzigen, of open het in een eigen venster."
+      },
+      "tools": {
+        "title": "Hulpmiddelen",
+        "body": "Wormhole-types, recente kills, sprongplanner, d-scan, heatmaps, chain-uitgangen en kaartopties."
+      },
+      "settings": {
+        "title": "Instellingen",
+        "body": "Indeling, kleuren, signatures en sneltoetsen. Hier kun je deze rondleiding opnieuw starten."
+      },
+      "whChart": {
+        "title": "Wormhole-types",
+        "body": "Zoek elk wormhole-type op: waar het verschijnt, waar het heen gaat, het grootste schip dat erdoor kan, de massa en de levensduur."
+      },
+      "killLog": {
+        "title": "Recente kills",
+        "body": "Kills in de systemen op deze kaart, zodat je ziet waar het onrustig is."
+      },
+      "jumpPlanner": {
+        "title": "Sprongplanner",
+        "body": "Plan sprongroutes voor capitals: bereik, docken, systemen om te vermijden of de voorkeur te geven, en opgeslagen plannen."
+      },
+      "dscan": {
+        "title": "D-scan-analyse",
+        "body": "Plak een directional scan om te zien wat er rondvliegt, gegroepeerd per scheepstype, en deel hem als link."
+      },
+      "heatmap": {
+        "title": "Heatmaps",
+        "body": "Kleur de kaart naar activiteit, zoals kills of sprongen, om drukke systemen in één oogopslag te zien."
+      },
+      "exits": {
+        "title": "Nuttige systemen & ketenuitgangen",
+        "body": "De dichtstbijzijnde handelscentra, stations en andere nuttige systemen, en op het tweede tabblad de wegen uit je keten."
+      },
+      "mapOptions": {
+        "title": "Kaartopties",
+        "body": "Indeling opruimen en ontwarren, kaartbediening, delen, bookmarks, importeren en exporteren."
+      },
+      "trackJumps": {
+        "title": "Sprongregistratie",
+        "body": "Als dit aan staat, volgt nexum je personage en voegt het de systemen toe waar je naartoe springt. Zet het uit om te vliegen zonder de kaart te wijzigen."
+      },
+      "search": {
+        "title": "Zoeken",
+        "body": "Druk op Ctrl+K (Cmd+K op een Mac) om elk systeem op al je kaarten te vinden."
+      },
+      "help": {
+        "title": "Help",
+        "body": "De volledige handleiding, met uitleg over alles. Fly safe!"
+      }
+    }
   }
 }

@@ -151,6 +151,7 @@
       "users": "Utilisateurs",
       "access": "Accès",
       "maps": "Cartes",
+      "ads": "Publicités",
       "reports": "Rapports",
       "discord": "Discord",
       "audit": "Journal d'audit",
@@ -483,6 +484,30 @@
         "not_configured": "Non connecté : l'ISK pour des cartes n'est pas configuré sur ce serveur.",
         "unknown": "Non connecté : une erreur est survenue. Réessayez."
       }
+    },
+    "ads": {
+      "title": "Publicités de corpo",
+      "hint": "Les corpos font leur demande depuis la bannière avec un slogan et un site web, et obtiennent {{days}} jours dans la bannière pour chaque {{amount}} ISK envoyé depuis leur portefeuille de corpo à la corpo ISK contre cartes. Une publicité tourne une fois payée et sa demande validée ici.",
+      "none": "Aucune corpo n'a encore fait de demande ni payé.",
+      "colCorp": "Corporation",
+      "colUntil": "Jusqu'au",
+      "colPaid": "ISK payés",
+      "colTagline": "Slogan",
+      "running": "(en cours)",
+      "ended": "(terminée)",
+      "suspended": "(retirée)",
+      "noTagline": "aucun",
+      "pending": "En attente :",
+      "approve": "Valider",
+      "reject": "Refuser",
+      "clearTagline": "Supprimer le slogan et le site",
+      "suspend": "Retirer",
+      "resume": "Remettre",
+      "grant": "Donner {{days}} jours",
+      "grantPlaceholder": "ID de corporation",
+      "notPaid": "(pas encore payée)",
+      "spots": "{{live}} emplacements sur {{max}} occupés, {{waiting}} en attente. Les jours d'une corpo en attente ne comptent qu'une fois qu'elle a un emplacement (ADS_MAX_LIVE fixe le nombre).",
+      "queued": "(en attente, démarre vers le {{date}})"
     },
     "flags": {
       "title": "Modèles de marqueur",
@@ -827,6 +852,7 @@
         "hub": "Hubs commerciaux",
         "hub2": "Hubs commerciaux secondaires",
         "blueloot": "Acheteurs de blue loot",
+        "warhq": "QG de guerre des empires",
         "a0": "Systèmes A0",
         "highsec": "Haute sécurité",
         "lowsec": "Basse sécurité",
@@ -932,6 +958,7 @@
     "guidanceDangerHome": "Le prochain passage va probablement effondrer le trou — votre roller finit côté origine.",
     "undoPass": "Annuler le passage",
     "reset": "Réinitialiser",
+    "planInUse": "Le plan de rolling est utilisé : faites les passages depuis celui-ci, pour que tous ceux qui rollent voient chaque passage.",
     "otherShips": "Autres vaisseaux passés",
     "jumpLog": {
       "title": "Journal de sauts",
@@ -1088,12 +1115,12 @@
     "optimizeConnections": "Optimiser les connexions",
     "spreadNodes": "Espacer les nœuds",
     "removeOrphans": "Supprimer les systèmes orphelins ({{count}})",
-    "removeOrphansConfirm": "Supprimer {{count}} système(s) orphelin(s) ? Ils n'ont aucune connexion valide (aucune, ou uniquement rompues), ou sont coupés du système d'origine par une connexion rompue. Le système d'origine, les systèmes verrouillés ou à conserver, et ceux nommés dans votre liste de surveillance sont épargnés. Cette action peut être annulée.",
+    "removeOrphansConfirm": "Supprimer {{count}} système(s) orphelin(s) ? Ils n'ont aucune connexion valide (aucune, ou uniquement rompues), ou sont coupés du système d'origine par une connexion rompue. Le système d'origine, les systèmes verrouillés ou à conserver, et ceux nommés dans votre liste de surveillance sont épargnés. Les signatures qui y mènent sont aussi supprimées. Cette action peut être annulée.",
     "keyDeleteConfirmOne": "Supprimer {{name}} ? Cette action est réversible.",
     "keyDeleteConfirmMany": "Supprimer {{count}} systèmes ? Cette action est réversible.",
     "removeStranded": "Supprimer les systèmes coupés du foyer ({{count}})",
     "removeStrandedNoHome": "Supprimer les systèmes coupés du foyer (définissez d'abord un foyer)",
-    "removeStrandedConfirm": "Supprimer {{count}} système(s) sans itinéraire de retour vers {{home}} ? Le système d'origine, les systèmes verrouillés ou à conserver, et ceux nommés dans votre liste de surveillance sont épargnés. Il s’agit d’une suppression en masse : l’annulation les restaure un par un, et seules les 50 dernières suppressions sont conservées.",
+    "removeStrandedConfirm": "Supprimer {{count}} système(s) sans itinéraire de retour vers {{home}} ? Le système d'origine, les systèmes verrouillés ou à conserver, et ceux nommés dans votre liste de surveillance sont épargnés. Les signatures qui y mènent sont aussi supprimées. Il s’agit d’une suppression en masse : l’annulation les restaure un par un, et seules les 50 dernières suppressions sont conservées.",
     "labels": "Labels",
     "customLabel": "Label personnalisé",
     "clearLabels": "Effacer",
@@ -1231,6 +1258,67 @@
     "contributed": "Vous avez contribué {{amount}} ISK.",
     "toNext": "Encore {{amount}} ISK pour les {{maps}} suivantes.",
     "loadFailed": "Impossible de charger les détails de votre don."
+  },
+  "ads": {
+    "label": "Publicités de corpo",
+    "tag": "Pub",
+    "tagTooltip": "Fais la promo de ta corpo ici",
+    "openCorp": "{{corp}} sur EveWho",
+    "howtoTitle": "Fais la promo de ta corpo ici",
+    "howtoLine": "{{amount}} ISK pour {{days}} jours. Clique pour savoir comment.",
+    "modal": {
+      "title": "Fais la promo de ta corpo",
+      "intro": "Montre ta corpo à chaque pilote qui utilise nexum. {{amount}} ISK t'offrent {{days}} jours dans la bannière en bas à droite de la carte. Les publicités tournent, une minute chacune.",
+      "step1": "Remplis ta publicité ci-dessous : un slogan et le site web de ta corpo.",
+      "step2": "Depuis le portefeuille de ta corpo, donne {{amount}} ISK à {{corp}}.",
+      "step3": "Ta publicité démarre dès que le paiement est arrivé (jusqu'à une heure environ) et qu'un admin l'a validée.",
+      "recipient": "Envoyer à",
+      "copyCorp": "Copier le nom de la corporation",
+      "corpWallet": "Il doit venir du portefeuille de la corporation, ce qui demande un directeur ou un pilote avec le rôle Accountant. Les ISK du portefeuille personnel d'un pilote ne paient pas une publicité.",
+      "timing": "EVE ne publie les portefeuilles de corporation qu'une fois par heure : ta publicité peut mettre jusqu'à une heure à apparaître.",
+      "renew": "Paie de nouveau avant la fin et {{days}} jours de plus s'ajoutent à la suite. Les petits paiements s'additionnent.",
+      "rules": "Ta publicité montre le logo, le nom et le ticker de ta corpo, et ton slogan. Un clic ouvre ton site web, ou ta corpo sur EveWho si tu n'en as pas donné. Les publicités qui enfreignent les règles peuvent être retirées.",
+      "yourCorp": "Ta corpo",
+      "noAdvert": "Ta corpo n'a pas encore fait de demande.",
+      "suspended": "La publicité de ta corpo a été retirée par un admin.",
+      "runsUntil": "La publicité de ta corpo dure jusqu'au {{date}}.",
+      "ended": "La publicité de ta corpo a pris fin le {{date}}.",
+      "notYet": "Ta corpo a payé une partie d'une publicité.",
+      "balance": "{{amount}} ISK déjà payés pour la suivante.",
+      "tagline": "Slogan",
+      "taglinePlaceholder": "ex. Corpo PvP en null-sec, recrute de nouveaux pilotes",
+      "notPaid": "Pas encore payée.",
+      "noCorp": "Il faut être dans une corpo pour faire de la pub.",
+      "website": "Site web",
+      "websitePlaceholder": "https://ta-corpo.example.com",
+      "websiteHint": "Facultatif. Un clic sur ta publicité l'ouvre.",
+      "live": "Affiché en ce moment : « {{tagline}} », {{website}}.",
+      "pending": "En attente de validation : « {{tagline}} », {{website}}.",
+      "review": "Un admin vérifie chaque slogan et site web avant leur affichage.",
+      "apply": "Envoyer la demande",
+      "applied": "Envoyé. Un admin la vérifie avant son affichage.",
+      "applyFailed": "Impossible de l'envoyer. Réessaie.",
+      "badWebsite": "Ce n'est pas une adresse web. Utilise par exemple https://ta-corpo.example.com.",
+      "empty": "Ajoute un slogan ou un site web.",
+      "withdraw": "Retirer",
+      "spots": "{{live}} emplacements sur {{max}} occupés.",
+      "waiting": "En attente d'un emplacement : {{count}}.",
+      "often": "Avec ta corpo dans la rotation, chaque publicité s'affiche une minute environ toutes les {{minutes}} minutes.",
+      "full": "Tous les emplacements sont pris : une corpo qui paie maintenant démarrerait vers le {{date}}, et ses {{days}} jours ne comptent qu'à partir de là.",
+      "queuedMine": "Ta corpo attend un emplacement : elle démarre vers le {{date}}. Ses jours ne comptent qu'à partir de là."
+    },
+    "openSite": "Visiter {{corp}} sur {{site}}",
+    "free": {
+      "title": "Masquer les publicités",
+      "intro": "{{amount}} ISK masquent les publicités pendant {{days}} jours, pour toi et chaque personnage de ton compte. Les ISK donnés pour cela n'augmentent pas ta limite de cartes.",
+      "until": "Publicités masquées jusqu'au {{date}}.",
+      "balance": "{{amount}} ISK donnés pour le prochain bloc.",
+      "switch": "Mes dons masquent les publicités (au lieu d'acheter des cartes)",
+      "onHint": "Donne maintenant {{amount}} ISK depuis ton propre portefeuille à {{corp}}. Les publicités disparaissent en une heure environ. Désactive ceci quand tu veux que tes dons achètent à nouveau des cartes.",
+      "offHint": "Active ceci avant de faire un don. Les dons déjà faits gardent leur usage.",
+      "failed": "Impossible d'enregistrer. Réessaie.",
+      "notMaps": "Tes dons sont réglés pour masquer les publicités et n'achètent donc pas de cartes. Désactive « Mes dons masquent les publicités » ci-dessous pour acheter des cartes."
+    }
   },
   "ghostTier": {
     "hisec": "Présent en haute sécurité",
@@ -1435,6 +1523,10 @@
         "title": "Calculateur de rolling",
         "desc": "Planifiez et suivez l'effondrement d'un trou depuis son panneau de connexion. Modélise la variance de masse de ±10 % et prévoit chaque passage sûr / peut-effondrer / va-effondrer face au pire cas. Définissez un vaisseau roller (masse à froid + prop activé, ou récupérez votre vaisseau piloté depuis l'ESI), parcourez les passages avec un suivi de côté qui vous avertit avant qu'un passage ne vous bloque de l'autre côté, et obtenez une estimation « ≈ N passages restants ». La masse cumulée se synchronise en direct pour tous ceux qui regardent le trou."
       },
+      "rollPlanner": {
+        "title": "Planificateur de rolling partagé",
+        "desc": "Ajoutez les vaisseaux qui rollent un trou et il suggère chaque passage : quel vaisseau, aller ou retour, chaud ou froid. Il n'envoie jamais un vaisseau sur un passage qui pourrait fermer le trou derrière lui, apprend la masse réelle du trou d'après ce qu'il affiche après chaque passage (intact, réduit, crit), et tient un minuteur de polarisation de 5 minutes par vaisseau. Un plan par connexion, en direct pour tous ceux qui rollent. Testé sur des milliers de rolls simulés sans aucun vaisseau bloqué."
+      },
       "whPicker": {
         "title": "Sélecteur de type de trou de ver",
         "desc": "Popover recherchable pour attribuer le type exact de trou de ver à une connexion. L'info rapide des statics au survol montre la classe de destination, la masse et la durée de vie."
@@ -1569,7 +1661,7 @@
       },
       "presence": {
         "title": "Présence des pilotes",
-        "desc": "Voyez où se trouvent en ce moment tous ceux qui regardent la même carte — un point bleu (nom du pilote au survol) marque le système actuel de chaque autre spectateur, en direct à mesure qu'ils sautent. Couvre quiconque a la carte ouverte, pas seulement votre flotte ; optionnel et rien n'est stocké."
+        "desc": "Voyez où se trouvent en ce moment tous ceux qui regardent la même carte — un point bleu (nom du pilote au survol) marque le système actuel de chaque autre spectateur, en direct à mesure qu'ils sautent. Couvre quiconque a la carte ouverte, pas seulement votre flotte ; optionnel et rien n'est stocké. Avec « Suivre les sauts de tous » dans les contrôles de carte, le système du dernier à sauter est sélectionné pour vous."
       },
       "onlineStatus": {
         "title": "Statut en ligne",
@@ -1834,7 +1926,7 @@
       }
     },
     "footer": "EVE Online et le logo EVE sont des marques déposées de CCP hf. Tous droits réservés dans le monde entier. Nexum est un outil tiers et n'est ni affilié à CCP hf ni approuvé par lui. · <license>Mention de licence & PI EVE</license>",
-    "desktopBody": "Nexum existe aussi en application de bureau pour Windows et Linux. C'est le même Nexum, avec votre connexion, vos cartes et vos réglages, plus ce qu'un navigateur ne peut pas offrir : l'application lit les fichiers de logs d'EVE sur votre ordinateur et reste au-dessus du jeu. Tout ce qui figure dans cette section nécessite l'application ; tout ce qui précède fonctionne dans les deux.",
+    "desktopBody": "Nexum existe aussi en application de bureau pour Windows, macOS et Linux. C'est le même Nexum, avec votre connexion, vos cartes et vos réglages, plus ce qu'un navigateur ne peut pas offrir : l'application lit les fichiers de logs d'EVE sur votre ordinateur et reste au-dessus du jeu. Tout ce qui figure dans cette section nécessite l'application ; tout ce qui précède fonctionne dans les deux.",
     "desktopFeatures": {
       "logJumps": {
         "title": "Suivi instantané des sauts",
@@ -1874,15 +1966,15 @@
       }
     },
     "desktopSoon": "Bientôt",
-    "desktopSoonBody": "L'application de bureau Nexum pour Windows et Linux : suivi instantané des sauts grâce aux logs d'EVE, canaux d'intel sur votre carte, alertes de menace et plus encore.",
+    "desktopSoonBody": "L'application de bureau Nexum pour Windows, macOS et Linux : suivi instantané des sauts grâce aux logs d'EVE, canaux d'intel sur votre carte, alertes de menace et plus encore.",
     "desktopSoonLink": "Voir ce qu'elle apporte",
     "desktopOut": "Disponible",
     "desktopDownloadLink": "Télécharger",
-    "desktopMacNote": "macOS : l'application n'est pas encore signée ; après l'installation, lancez une fois dans le Terminal :",
+    "desktopMacNote": "macOS : Nexum est signé par ses créateurs, pas par Apple, donc macOS le bloque la première fois. Ouvrez-le une fois, puis allez dans Réglages Système > Confidentialité et sécurité et cliquez sur « Ouvrir quand même ». Si macOS indique que l'application est endommagée, lancez plutôt une fois dans le Terminal :",
     "desktopAllDownloads": "Tous les téléchargements (.deb, .rpm) et notes de version",
     "desktopWinNote": "Windows : le bouton ouvre Nexum dans le Microsoft Store, qui l'installe sans avertissement et le tient à jour.",
     "desktopHeroTitle": "Nexum existe maintenant en application de bureau",
-    "desktopHeroBody": "Un énorme pas en avant pour l'exploration : vos sauts suivis dès qu'ils ont lieu grâce aux logs d'EVE, vos canaux d'intel sur la carte, des alertes de menace avec son et voix, un overlay au-dessus du jeu, et vos scans collés dès que vous les copiez. Gratuit, pour Windows et Linux.",
+    "desktopHeroBody": "Un énorme pas en avant pour l'exploration : vos sauts suivis dès qu'ils ont lieu grâce aux logs d'EVE, vos canaux d'intel sur la carte, des alertes de menace avec son et voix, un overlay au-dessus du jeu, et vos scans collés dès que vous les copiez. Gratuit, pour Windows, macOS et Linux.",
     "desktopHeroMore": "Voir tout ce qu'elle apporte",
     "desktopWinInstaller": "Ou téléchargez l'installateur (non signé : Windows peut dire qu'il a protégé votre PC ; choisissez Informations complémentaires, puis Exécuter quand même)."
   },
@@ -1898,7 +1990,8 @@
     "centerOnMe": "Centrer sur ma position",
     "redraw": "Redessiner la carte",
     "redrawUndo": "Annuler",
-    "redrawTooltip": "Disposer toute la chaîne en arbre : le home d'abord, les branches en colonnes.",
+    "redrawTooltipOwn": "Disposer toute la chaîne en arbre : le home d'abord, les branches en colonnes. Elle s'étend {{direction}}, ta direction dans les Paramètres.",
+    "redrawTooltipMap": "Disposer toute la chaîne en arbre : le home d'abord, les branches en colonnes. Elle s'étend {{direction}} : cette carte a sa propre direction, qui remplace la tienne (à changer dans Commandes de carte).",
     "autoRedrawOn": "Redessin auto : activé",
     "autoRedrawOff": "Redessin auto : désactivé",
     "autoRedrawTooltip": "Redessiner la chaîne après chaque saut, pour tous sur cette carte. Elle s'étend {{direction}}.",
@@ -2069,6 +2162,8 @@
     "browserNotifications": "Notifications du navigateur",
     "canvasNotFound": "Impossible de trouver le canvas de la carte",
     "centerOnJump": "Recentrer au saut",
+    "followAnyJump": "Suivre les sauts de tous",
+    "followAnyJumpHint": "Quand quelqu'un sur cette carte saute, son nouveau système est sélectionné (et centré, avec « Recentrer au saut »). Pas pendant que vous tapez.",
     "centerOnSelect": "Recentrer à la sélection",
     "closeOptions": "Fermer les options de carte",
     "collapseGrace": "Délai avant rupture",
@@ -2362,6 +2457,7 @@
     "untangleLayoutBusy": "Démêlage…",
     "untangleLayoutDone": "{{n}} système(s) démêlé(s)",
     "untangleLayoutFailed": "Échec du démêlage",
+    "layoutBusy": "Cette carte est déjà en cours de disposition, ou le serveur est occupé. Réessayez dans un instant.",
     "untangleLayoutTooLarge": "Cette carte est trop grande pour être démêlée (plus de {{max}} systèmes)",
     "untangleLayoutTooltip": "Réorganiser selon les connexions (et non la géographie) pour rapprocher les systèmes liés et raccourcir les lignes qui se croisent",
     "updateSettingFailed": "Échec de la mise à jour du paramètre",
@@ -2467,7 +2563,7 @@
     "mapLayoutPilot": "Réglage de chaque pilote",
     "mapLayoutHint": "Comment les nouveaux systèmes sont placés sur cette carte, pour tous. Sinon, le réglage de chaque pilote s'applique.",
     "autoRedraw": "Redessiner après chaque saut",
-    "placementOverridden": "Cette carte a sa propre disposition, qui y remplace la vôtre.",
+    "placementOverridden": "Cette carte utilise sa propre disposition ({{layout}}), définie sous Disposition dans Commandes de carte. Votre choix ci-dessous s'applique aux cartes qui laissent chaque pilote décider.",
     "orgTheme": {
       "corp": "Thème de la corpo",
       "corpNamed": "Thème de la corpo : {{name}}",
@@ -2490,6 +2586,13 @@
       "jumps_other": "{{count}} sauts ou plus de la base",
       "unused": "Une fois inutilisés depuis",
       "hint": "Les liens de portail n'expirent pas comme les trous de ver, donc les routes parcourues loin de la base s'accumulent. Activé, les liens de portail aussi éloignés sont retirés quand personne ne les a empruntés depuis un moment, avec les systèmes qu'ils laissent sans connexion. La base et les systèmes verrouillés ou conservés restent. Nécessite un système de base."
+    },
+    "sigMaxAge": {
+      "label": "Retirer les anciennes signatures",
+      "off": "Désactivé",
+      "days_one": "{{count}} jour sans être vue",
+      "days_other": "{{count}} jours sans être vues",
+      "hint": "Les signatures (sites comme trous de ver) que personne n'a recollées ni modifiées depuis ce délai sont retirées, pour que les systèmes jamais rescannés ne gardent pas des lignes vieilles de plusieurs mois. Les sites de combat peuvent durer jusqu'à 30 jours. Les signatures sur lesquelles repose une connexion sont laissées à la connexion."
     }
   },
   "mass": {
@@ -2751,14 +2854,21 @@
     "bookmarkCopied": "Copié : {{name}}",
     "bookmarkCopyFailed": "Échec de la copie dans le presse-papiers",
     "chainReserve": "Donner à ce trou le prochain numéro de chaîne et copier son marque-page",
+    "chainWhichHole": "Ce système reçoit son numéro de chaîne dès que tu indiques par quel trou tu as sauté pour arriver ici. Clique pour répondre.",
     "chainNumbered": "Numéro de chaîne {{label}} : cliquez pour copier le marque-page",
-    "chainReservedClear": "Numéro de chaîne {{label}}, réservé : cliquez pour copier le marque-page, clic droit pour rendre le numéro",
+    "chainReservedClear": "Numéro de chaîne {{label}}, réservé : cliquez pour copier le marque-page, double-cliquez pour changer le numéro, clic droit pour le rendre",
     "chainNumberAll": "Tout numéroter",
     "chainNumberAllHint": "Réserver un numéro de chaîne pour chaque trou qui n'en a pas : statiques d'abord, puis par ID de signature",
     "chainNumberedAll": "Numéros de chaîne réservés : {{count}}",
     "chainCleared": "Numéro {{label}} rendu",
     "chainReserveFailed": "Impossible de réserver un numéro de chaîne",
     "chainClearFailed": "Impossible d'effacer le numéro de chaîne",
+    "chainChanged": "Numéro de chaîne changé en {{label}}",
+    "chainInUse": "{{label}} est déjà utilisé sur cette carte",
+    "chainNotChild": "{{label}} n'est pas un numéro pour un trou partant de ce système",
+    "chainJumped": "Ce trou a déjà été sauté : changez plutôt le numéro de son système",
+    "chainChangeFailed": "Impossible de changer le numéro de chaîne",
+    "chainEditLabel": "Numéro de chaîne",
     "colType": "Groupe",
     "colWh": "Type",
     "colLeadsTo": "Mène à",
@@ -3054,7 +3164,8 @@
     "appeared": "Liste de surveillance : {{name}} ({{marker}}) est sur la carte",
     "notifTitle": "Correspondance de liste de surveillance",
     "duplicate": "Déjà dans la liste de surveillance",
-    "dropToUngroup": "Déposez ici pour retirer du groupe"
+    "dropToUngroup": "Déposez ici pour retirer du groupe",
+    "noGroup": "Aucun groupe"
   },
   "waypoint": {
     "setDestination": "Définir la destination",
@@ -3297,34 +3408,73 @@
     "readOnly": "Vous pouvez consulter cette carte mais pas y ajouter quoi que ce soit.",
     "locked": "Cette carte est verrouillée, rien n'y est donc ajouté.",
     "add": "Ajouter à la carte",
+    "onOther": "Il est aussi sur : {{maps}}",
+    "switch": "Changer de carte",
+    "switchTo": "Passer à {{map}}",
     "hide": "Masquer"
   },
   "scanPaste": {
     "otherCharacter": "Scan non collé : seuls les scans copiés dans la fenêtre EVE de {{name}} sont utilisés (paramètres de l'application Nexum)."
   },
   "rollPlan": {
-    "title": "Plan de passages",
+    "title": "Plan de rolling",
+    "shared": "Partagé avec tous ceux qui sont sur cette carte. Ajoutez les vaisseaux qui rollent, faites le passage suggéré, puis touchez ce que le trou affiche.",
     "addShip": "Ajouter un vaisseau",
     "myRoller": "Mon roller : {{name}} ({{cold}}/{{hot}})",
+    "pasteFit": "Coller un fit…",
+    "fitHint": "Collez un fit copié depuis la fenêtre de fitting d'EVE ou pyfa",
+    "fitLoading": "Chargement des données des vaisseaux…",
+    "fitResult": "{{ship}} : {{cold}} à froid, {{hot}} à chaud.",
+    "fitNoProp": "Pas d'afterburner ni de microwarpdrive : le chaud est égal au froid.",
+    "fitNoHeader": "Commencez par la ligne du vaisseau, par exemple [Dominix, Roller].",
+    "fitUnknownShip": "nexum ne connaît aucun vaisseau nommé « {{ship}} ». Vérifiez que la première ligne est le vaisseau, par exemple [Dominix, Roller].",
+    "fitAdd": "Ajouter le vaisseau",
+    "fitCancel": "Annuler",
     "removeShip": "Retirer {{name}}",
-    "ship": "Vaisseau",
-    "toggleHeat": "Basculer entre froid et chaud",
-    "out": "aller",
-    "back": "retour",
-    "flown": "fait",
-    "removePass": "Retirer ce passage",
-    "outcome": {
-      "safe": "Masse utilisée après ce passage. Le trou ne peut pas se fermer dessus.",
-      "risky": "Masse utilisée après ce passage. Le trou pourrait se fermer dessus.",
-      "collapse": "Masse utilisée après ce passage. Le trou se ferme dessus."
+    "atHome": "Côté origine",
+    "atFar": "Côté opposé",
+    "polarized": "Polarisé : ce vaisseau ne peut pas repasser dans ce sens avant la fin du minuteur",
+    "flyOut": "{{ship}} sort {{heat}} : ajoute {{mass}}",
+    "flyBack": "{{ship}} revient {{heat}} : ajoute {{mass}}",
+    "finisher": "Sacrifiable",
+    "finisherTip": "Finisseur crit : un vaisseau que vous acceptez de laisser côté opposé. Le plan ne l'envoie que si rien d'autre n'est sûr.",
+    "range": "Total réel : {{lo}} à {{hi}} (annoncé ±10%)",
+    "rangeNarrowed": "Total réel : {{lo}} à {{hi}} (d'après ce que le trou a affiché)",
+    "conflict": "Ce que le trou a affiché ne colle pas (de la masse est passée sans être comptée, ou un état a été touché par erreur). Le ±10% annoncé s'applique jusqu'à correction : utilisez Revenir d'un pas.",
+    "saveConflict": "Quelqu'un d'autre a modifié le plan de rolling au même moment, votre modification n'a donc pas été enregistrée. Le plan affiche maintenant la sienne : vérifiez-le et réessayez.",
+    "next": "Suivant :",
+    "nextOut": "{{ship}} sort {{heat}} ({{mass}})",
+    "nextBack": "{{ship}} revient {{heat}} ({{mass}})",
+    "cantClose": "Le trou ne peut pas se fermer sur ce passage.",
+    "mayClose": "Environ {{pct}}% de chances que le trou se ferme sur ce passage, avec tout le monde à l'origine.",
+    "willClose": "Le trou se ferme sur ce passage, avec tout le monde à l'origine.",
+    "finisherGo": "Rien d'autre n'est sûr : le finisseur part. Il peut rester côté opposé.",
+    "waitFor": "Polarisé : attendez {{time}}.",
+    "flown": "Fait",
+    "noShips": "Ajoutez les vaisseaux qui rollent ce trou pour obtenir un plan.",
+    "stop": "Stop : aucun passage n'est sûr avec ces vaisseaux. N'importe quel passage pourrait fermer le trou avec un vaisseau côté opposé. Ajoutez un vaisseau plus léger, ou un vaisseau sacrifiable.",
+    "check": "Plus de masse est passée que ce trou n'en supporte. Vérifiez le trou : touchez ce qu'il affiche.",
+    "closedHome": "Le trou s'est fermé, tout le monde est à l'origine.",
+    "closedStranded": "Le trou s'est fermé, avec {{ships}} côté opposé.",
+    "shows": "Le trou affiche :",
+    "state": {
+      "fresh": "Intact",
+      "reduced": "Réduit",
+      "crit": "Crit",
+      "closed": "Fermé"
     },
-    "strands": "Le passage {{n}} pourrait fermer le trou avec {{ship}} de l'autre côté.",
-    "addPass": "Ajouter un passage",
-    "flyNext": "Passer le suivant",
-    "flyNextTitle": "{{ship}} passe : ajoute {{mass}} à la masse utilisée",
-    "undoFlown": "Annuler le dernier passage",
-    "clear": "Vider le plan",
-    "tooHeavy": "Trop lourd pour ce trou (saut max. {{max}})"
+    "stateTip": {
+      "fresh": "Pas encore réduit : plus de la moitié de sa masse restante",
+      "reduced": "Réduit : la moitié de sa masse ou moins restante",
+      "crit": "Critique : un dixième de sa masse ou moins restant",
+      "closed": "Le trou a disparu"
+    },
+    "out": "sortie",
+    "back": "retour",
+    "otherShip": "Autre : {{ship}}",
+    "stepBack": "Revenir d'un pas",
+    "clear": "Effacer le plan",
+    "clearTip": "Retire les vaisseaux. Les passages et les états restent, vous pouvez donc toujours les annuler."
   },
   "errorScreen": {
     "title": "Une erreur s'est produite",
@@ -3493,7 +3643,37 @@
     },
     "filter": "Filtrer...",
     "noMatch": "Aucun résultat.",
-    "regionVia": "Système le plus proche : {{system}}"
+    "regionVia": "Système le plus proche : {{system}}",
+    "warhqHint": "Le marchand d'objets de chaque empire pour les campagnes : remets ici ce que tu pirates dans les caches Drifter et Rogue.",
+    "empires": {
+      "amarr": "Amarr",
+      "caldari": "Caldari",
+      "gallente": "Gallente",
+      "minmatar": "Minmatar"
+    },
+    "newFolder": "Nouveau dossier",
+    "folderName": "Nom du dossier",
+    "folderNamePlaceholder": "ex. Trajets commerciaux",
+    "create": "Créer",
+    "renameFolder": "Renommer le dossier",
+    "deleteFolder": "Supprimer le dossier",
+    "deleteFolderConfirm": "Supprimer le dossier « {{name}} » et ses systèmes ? Ta carte n'est pas modifiée.",
+    "addSystem": "Ajouter un système",
+    "system": "Système",
+    "systemPlaceholder": "Tape un nom de système",
+    "label": "Étiquette",
+    "labelPlaceholder": "Facultatif, ex. Vendre le butin ici",
+    "pickSystem": "Choisis un système dans la liste.",
+    "add": "Ajouter",
+    "editLabel": "Modifier l'étiquette",
+    "removeFromFolder": "Retirer du dossier",
+    "folderEmpty": "Aucun système pour l'instant. Ajoutes-en un avec + ou fais un clic droit sur un système de la carte.",
+    "here": "Tu es ici",
+    "noRoute": "Aucun itinéraire",
+    "folderFull": "Un dossier contient jusqu'à {{n}} systèmes.",
+    "foldersFull": "Tu peux avoir jusqu'à {{n}} dossiers.",
+    "addToFolder": "Ajouter au dossier",
+    "addToFolderTitle": "Ajouter à {{folder}}"
   },
   "pilots": {
     "feed": "Canaux d'intel",
@@ -3533,12 +3713,16 @@
     "seenHere": "Pilotes suivis vus ici : {{list}}",
     "suggestions": "Pilotes vus sur vos cartes"
   },
+  "saveFile": {
+    "savedTo": "Enregistré dans {{path}}",
+    "saved": "{{name}} enregistré",
+    "downloaded": "{{name}} téléchargé (dans le dossier de téléchargements de votre navigateur)"
+  },
   "settingsTransfer": {
     "title": "Vos paramètres",
     "hint": "Enregistrez tous vos paramètres dans un fichier, puis importez-le dans un autre nexum (celui de votre corpo ou un auto-hébergé) pour reprendre là où vous en étiez. Les tailles en pixels et une image de fond téléversée restent sur cet appareil.",
     "export": "Exporter les paramètres",
     "import": "Importer les paramètres",
-    "exported": "Paramètres enregistrés dans un fichier.",
     "exportFailed": "Impossible d'exporter vos paramètres.",
     "bad": "Ce n'est pas un fichier de paramètres nexum.",
     "confirm_one": "Ce fichier contient {{count}} paramètre. L'import remplace le vôtre là où le fichier en a un.",
@@ -3594,5 +3778,91 @@
     "hint": "Garde ce lien sur ses côtés actuels quand des systèmes bougent ou que la carte est redessinée. Maj + glisser un point de côté déplace ses liens (sélectionnez d'abord un lien pour ne déplacer que lui) ; Maj + double-clic sur un point de côté verrouille ce côté.",
     "endLocked": "Extrémité de liaison verrouillée ici (point orange) : cette liaison reste de ce côté. Shift + double-clic à nouveau pour déverrouiller.",
     "endUnlocked": "Extrémité de liaison déverrouillée."
+  },
+  "tour": {
+    "take": "Faire la visite",
+    "next": "Suivant",
+    "back": "Retour",
+    "skip": "Passer la visite",
+    "done": "Terminé",
+    "more": "En voir plus ({{count}})",
+    "moreHint": "Voilà l'essentiel. Envie de voir chaque outil de plus près ?",
+    "stepOf": "{{n}} sur {{total}}",
+    "learnMore": "En savoir plus",
+    "steps": {
+      "welcome": {
+        "title": "Bienvenue sur nexum",
+        "body": "Une carte des trous de ver partagée pour vous et votre corporation. Cette visite présente l'essentiel en une minute environ. Utilisez les boutons ou les flèches ; Échap l'arrête à tout moment."
+      },
+      "map": {
+        "title": "Votre carte",
+        "body": "Les systèmes et les connexions entre eux. Avec le suivi des sauts activé, les systèmes s'ajoutent pendant que vous volez. Clic droit sur un espace vide pour en ajouter un à la main, et faites glisser d'un système à un autre pour les relier."
+      },
+      "pilot": {
+        "title": "Vous",
+        "body": "Votre personnage, votre vaisseau et votre système actuel. Cliquez sur le nom du système pour le trouver sur la carte. Vous pouvez aussi ajouter des personnages et en changer ici."
+      },
+      "maps": {
+        "title": "Vos cartes",
+        "body": "Passez d'une carte à l'autre et créez-en de nouvelles. Une carte de corporation ou d'alliance est partagée avec tous ses membres."
+      },
+      "signatures": {
+        "title": "Signatures",
+        "body": "Cliquez sur un système pour ouvrir son panneau. Dans EVE, sélectionnez tout dans le scanner de sondes (Ctrl+A), copiez (Ctrl+C), puis collez (Ctrl+V) avec le système ouvert pour ajouter toutes les signatures d'un coup.",
+        "missing": "Cliquez sur un système de la carte pour voir ses signatures."
+      },
+      "panes": {
+        "title": "Panneaux latéraux",
+        "body": "Liste de surveillance, renseignements, planificateur d'itinéraire, chaînes et plus. Faites glisser un panneau pour le réordonner, ou ouvrez-le dans sa propre fenêtre."
+      },
+      "tools": {
+        "title": "Outils",
+        "body": "Types de trous de ver, destructions récentes, planificateur de sauts, d-scan, cartes de chaleur, sorties de chaîne et options de carte."
+      },
+      "settings": {
+        "title": "Paramètres",
+        "body": "Disposition, couleurs, signatures et raccourcis clavier. Vous pouvez refaire cette visite d'ici."
+      },
+      "whChart": {
+        "title": "Types de trous de ver",
+        "body": "Consultez n'importe quel type : où il apparaît, où il mène, le plus gros vaisseau qu'il accepte, sa masse et sa durée de vie."
+      },
+      "killLog": {
+        "title": "Destructions récentes",
+        "body": "Les destructions dans les systèmes de cette carte, pour voir où ça chauffe."
+      },
+      "jumpPlanner": {
+        "title": "Planificateur de sauts",
+        "body": "Planifiez les sauts de capitaux : portée, amarrage, systèmes à éviter ou à privilégier, et plans enregistrés."
+      },
+      "dscan": {
+        "title": "Analyseur de d-scan",
+        "body": "Collez un scan directionnel pour voir ce qui traîne, regroupé par type de vaisseau, et partagez-le par lien."
+      },
+      "heatmap": {
+        "title": "Cartes de chaleur",
+        "body": "Colorez la carte selon l'activité, comme les destructions ou les sauts, pour repérer d'un coup d'œil les systèmes animés."
+      },
+      "exits": {
+        "title": "Systèmes utiles et sorties de chaîne",
+        "body": "Les centres commerciaux, stations et autres systèmes utiles les plus proches et, dans le second onglet, les sorties de votre chaîne."
+      },
+      "mapOptions": {
+        "title": "Options de carte",
+        "body": "Ranger et démêler la disposition, commandes de carte, partage, signets, import et export."
+      },
+      "trackJumps": {
+        "title": "Suivi des sauts",
+        "body": "Activé, nexum suit votre personnage et ajoute les systèmes où vous sautez. Désactivez-le pour voler sans modifier la carte."
+      },
+      "search": {
+        "title": "Recherche",
+        "body": "Appuyez sur Ctrl+K (Cmd+K sur Mac) pour trouver n'importe quel système sur toutes vos cartes."
+      },
+      "help": {
+        "title": "Aide",
+        "body": "Le guide complet, avec des explications pour tout. Fly safe !"
+      }
+    }
   }
 }

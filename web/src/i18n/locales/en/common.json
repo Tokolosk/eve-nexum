@@ -163,6 +163,7 @@
       "users": "Users",
       "access": "Access",
       "maps": "Maps",
+      "ads": "Adverts",
       "reports": "Reports",
       "discord": "Discord",
       "audit": "Audit log",
@@ -483,6 +484,30 @@
         "not_configured": "Not connected: ISK for maps is not set up on this server.",
         "unknown": "Not connected: something went wrong. Try again."
       }
+    },
+    "ads": {
+      "title": "Corp adverts",
+      "hint": "Corps apply from the advert banner with a tagline and website, and get {{days}} days in the banner for every {{amount}} ISK sent from their corp wallet to the ISK-for-maps corp. An advert runs once paid and its application is approved here.",
+      "none": "No corp has applied or paid yet.",
+      "colCorp": "Corporation",
+      "colUntil": "Runs until",
+      "colPaid": "ISK paid",
+      "colTagline": "Tagline",
+      "running": "(running)",
+      "ended": "(ended)",
+      "suspended": "(taken down)",
+      "noTagline": "none",
+      "pending": "Waiting:",
+      "approve": "Approve",
+      "reject": "Reject",
+      "clearTagline": "Remove tagline and website",
+      "suspend": "Take down",
+      "resume": "Put back",
+      "grant": "Give {{days}} days",
+      "grantPlaceholder": "Corporation id",
+      "notPaid": "(not paid yet)",
+      "spots": "{{live}} of {{max}} spots in use, {{waiting}} waiting. A waiting corp's days only count once it gets a spot (ADS_MAX_LIVE sets the number of spots).",
+      "queued": "(waiting, starts about {{date}})"
     },
     "flags": {
       "title": "Flag presets",
@@ -827,6 +852,7 @@
         "hub": "Trade hubs",
         "hub2": "Secondary trade hubs",
         "blueloot": "Blue loot buyers",
+        "warhq": "Empire war HQs",
         "a0": "A0 systems",
         "highsec": "High-sec",
         "lowsec": "Low-sec",
@@ -945,6 +971,7 @@
     "guidanceDangerHome": "Next pass will likely collapse the hole — your roller ends Home.",
     "undoPass": "Undo pass",
     "reset": "Reset",
+    "planInUse": "The roll plan is in use: fly passes from there, so everyone rolling sees every pass.",
     "otherShips": "Other ships passed",
     "jumpLog": {
       "title": "Jump log",
@@ -1084,12 +1111,12 @@
     "connectToDone": "Connected {{from}} to {{to}}",
     "removeSystems": "Remove {{count}} Systems",
     "removeOrphans": "Remove Orphan Systems ({{count}})",
-    "removeOrphansConfirm": "Remove {{count}} orphan system(s)? These have no valid connection (none, or only broken ones), or are cut off from home by a broken link. Home, locked and Keep systems, and systems your watchlist names, are left alone. This can be undone.",
+    "removeOrphansConfirm": "Remove {{count}} orphan system(s)? These have no valid connection (none, or only broken ones), or are cut off from home by a broken link. Home, locked and Keep systems, and systems your watchlist names, are left alone. The signatures leading to them go too. This can be undone.",
     "keyDeleteConfirmOne": "Delete {{name}}? This can be undone.",
     "keyDeleteConfirmMany": "Delete {{count}} systems? This can be undone.",
     "removeStranded": "Remove Systems Cut Off From Home ({{count}})",
     "removeStrandedNoHome": "Remove Systems Cut Off From Home (set a home first)",
-    "removeStrandedConfirm": "Remove {{count}} system(s) with no route back to {{home}}? Home, locked and Keep systems, and systems your watchlist names, are left alone. This is a bulk delete — undo restores them one at a time, and only the last 50 removals are kept.",
+    "removeStrandedConfirm": "Remove {{count}} system(s) with no route back to {{home}}? Home, locked and Keep systems, and systems your watchlist names, are left alone. The signatures leading to them go too. This is a bulk delete — undo restores them one at a time, and only the last 50 removals are kept.",
     "addSystem": "Add System",
     "addAdjacent": "Add Adjacent",
     "addAdjacentLoading": "Loading...",
@@ -1231,6 +1258,67 @@
     "contributed": "You have contributed {{amount}} ISK.",
     "toNext": "{{amount}} ISK more for the next {{maps}}.",
     "loadFailed": "Could not load your donation details."
+  },
+  "ads": {
+    "label": "Corp adverts",
+    "tag": "Ad",
+    "tagTooltip": "Advertise your corp here",
+    "openCorp": "{{corp}} on EveWho",
+    "howtoTitle": "Advertise your corp here",
+    "howtoLine": "{{amount}} ISK for {{days}} days. Click to see how.",
+    "modal": {
+      "title": "Advertise your corp",
+      "intro": "Put your corp in front of every pilot using nexum. {{amount}} ISK buys {{days}} days in the banner at the bottom right of the map. Adverts take turns, a minute each.",
+      "step1": "Fill in your advert below: a tagline and your corp's website.",
+      "step2": "From your corp wallet, give {{amount}} ISK to {{corp}}.",
+      "step3": "Your advert starts once the payment arrives (up to about an hour) and an admin has approved it.",
+      "recipient": "Send to",
+      "copyCorp": "Copy corporation name",
+      "corpWallet": "It must come from the corporation wallet, which needs a director or a pilot with the Accountant role. ISK from a pilot's own wallet doesn't pay for an advert.",
+      "timing": "EVE publishes corporation wallets once an hour, so your advert can take up to an hour to appear.",
+      "renew": "Pay again before it ends and another {{days}} days are added on the end. Smaller payments add up.",
+      "rules": "Your advert shows your corp's logo, name and ticker, and your tagline. Clicking it opens your website, or your corp on EveWho if you gave none. Adverts that break the rules can be taken down.",
+      "yourCorp": "Your corp",
+      "noAdvert": "Your corp hasn't applied yet.",
+      "suspended": "Your corp's advert has been taken down by an admin.",
+      "runsUntil": "Your corp's advert runs until {{date}}.",
+      "ended": "Your corp's advert ended on {{date}}.",
+      "notYet": "Your corp has paid part of an advert.",
+      "balance": "{{amount}} ISK paid towards the next one.",
+      "tagline": "Tagline",
+      "taglinePlaceholder": "e.g. Null-sec PvP corp, recruiting new pilots",
+      "notPaid": "Not paid yet.",
+      "noCorp": "You need to be in a corporation to advertise.",
+      "website": "Website",
+      "websitePlaceholder": "https://your-corp.example.com",
+      "websiteHint": "Optional. Clicking your advert opens it.",
+      "live": "Showing now: \"{{tagline}}\", {{website}}.",
+      "pending": "Waiting for approval: \"{{tagline}}\", {{website}}.",
+      "review": "An admin checks each tagline and website before they show.",
+      "apply": "Send application",
+      "applied": "Sent. An admin checks it before it shows.",
+      "applyFailed": "Couldn't send it. Try again.",
+      "badWebsite": "That isn't a web address. Use one like https://your-corp.example.com.",
+      "empty": "Add a tagline or a website.",
+      "withdraw": "Withdraw",
+      "spots": "{{live}} of {{max}} advert spots in use.",
+      "waiting": "Waiting for a spot: {{count}}.",
+      "often": "With your corp in the rotation, each advert shows for a minute about once every {{minutes}} minutes.",
+      "full": "All spots are taken: a corp paying now would start about {{date}}, and its {{days}} days only count from then.",
+      "queuedMine": "Your corp is waiting for a spot: it starts about {{date}}. Its days only count from then."
+    },
+    "openSite": "Visit {{corp}} at {{site}}",
+    "free": {
+      "title": "Hide the adverts",
+      "intro": "{{amount}} ISK hides the adverts for {{days}} days, for you and every character on your account. ISK given for this doesn't add to your map limit.",
+      "until": "Adverts hidden until {{date}}.",
+      "balance": "{{amount}} ISK given towards the next block.",
+      "switch": "My donations hide adverts (instead of buying maps)",
+      "onHint": "Now give {{amount}} ISK from your own wallet to {{corp}}. The adverts go within about an hour. Turn this off when you want donations to buy maps again.",
+      "offHint": "Turn this on before you donate. Donations already made keep what they were for.",
+      "failed": "Couldn't save that. Try again.",
+      "notMaps": "Your donations are set to hide adverts, so they won't buy maps. Turn off \"My donations hide adverts\" below to buy maps."
+    }
   },
   "ghostTier": {
     "hisec": "Found in high-sec",
@@ -1435,6 +1523,10 @@
         "title": "Rolling calculator",
         "desc": "Plan and track collapsing a hole from its connection panel. Models the ±10% mass variance and forecasts each pass safe / may-collapse / will-collapse against the worst case. Define a roller ship (cold + prop-on mass, or pull your flown ship from ESI), step through passes with side-tracking that warns before a pass strands you on the far side, and see an \"≈ N passes left\" estimate. Cumulative mass syncs live to everyone viewing the hole."
       },
+      "rollPlanner": {
+        "title": "Shared roll planner",
+        "desc": "Add the ships rolling a hole and it suggests every pass: which ship, out or back, hot or cold. It never sends a ship out on a pass that could close the hole behind it, learns the hole's real mass from what it shows after each pass (fresh, reduced, crit), and keeps a 5-minute polarization timer per ship. One plan per connection, live for everyone rolling. Tested on thousands of simulated rolls with no ship stranded."
+      },
       "whPicker": {
         "title": "Wormhole type picker",
         "desc": "Searchable popover for assigning the exact wormhole type to a connection. Statics quick-info on hover shows destination class, mass, and lifetime."
@@ -1569,7 +1661,7 @@
       },
       "presence": {
         "title": "Pilot presence",
-        "desc": "See where everyone viewing the same map is right now — a blue dot (pilot name on hover) marks each other viewer's current system, live as they jump. Covers anyone with the map open, not just your fleet; opt-in and nothing is stored."
+        "desc": "See where everyone viewing the same map is right now — a blue dot (pilot name on hover) marks each other viewer's current system, live as they jump. Covers anyone with the map open, not just your fleet; opt-in and nothing is stored. Turn on Follow anyone's jumps in Map Controls to have whoever jumps last selected for you."
       },
       "onlineStatus": {
         "title": "Online status",
@@ -1834,7 +1926,7 @@
       }
     },
     "footer": "EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights reserved worldwide. Nexum is a third-party tool and is not affiliated with or endorsed by CCP hf. · <license>License & EVE IP notice</license>",
-    "desktopBody": "Nexum also runs as a desktop app for Windows and Linux. It's the same Nexum, with your login, maps and settings, plus features a browser can't offer: the app can read EVE's own log files on your computer and sit above the game. Everything in this section needs the desktop app; everything above works in both.",
+    "desktopBody": "Nexum also runs as a desktop app for Windows, macOS and Linux. It's the same Nexum, with your login, maps and settings, plus features a browser can't offer: the app can read EVE's own log files on your computer and sit above the game. Everything in this section needs the desktop app; everything above works in both.",
     "desktopFeatures": {
       "logJumps": {
         "title": "Instant jump tracking",
@@ -1874,15 +1966,15 @@
       }
     },
     "desktopSoon": "Coming soon",
-    "desktopSoonBody": "The Nexum desktop app for Windows and Linux: instant jump tracking from EVE's logs, intel channels on your map, threat alerts and more.",
+    "desktopSoonBody": "The Nexum desktop app for Windows, macOS and Linux: instant jump tracking from EVE's logs, intel channels on your map, threat alerts and more.",
     "desktopSoonLink": "See what it adds",
     "desktopOut": "Out now",
     "desktopDownloadLink": "Download",
-    "desktopMacNote": "macOS: the app isn't signed yet, so after installing it, run this once in Terminal:",
+    "desktopMacNote": "macOS: Nexum is signed by its makers, not by Apple, so macOS blocks it the first time. Open it once, then go to System Settings > Privacy & Security and click Open Anyway. If macOS says the app is damaged, run this once in Terminal instead:",
     "desktopAllDownloads": "All downloads (.deb, .rpm) and release notes",
     "desktopWinNote": "Windows: the button opens Nexum in the Microsoft Store, which installs it without a warning and keeps it up to date.",
     "desktopHeroTitle": "Nexum is now a desktop app",
-    "desktopHeroBody": "A huge leap for exploration: your jumps tracked from EVE's own logs the moment they happen, your intel channels on the map, threat alerts with sound and voice, an overlay above the game, and scans pasted as you copy them. Free, for Windows and Linux.",
+    "desktopHeroBody": "A huge leap for exploration: your jumps tracked from EVE's own logs the moment they happen, your intel channels on the map, threat alerts with sound and voice, an overlay above the game, and scans pasted as you copy them. Free, for Windows, macOS and Linux.",
     "desktopHeroMore": "See everything it adds",
     "desktopWinInstaller": "Or download the installer (not signed: Windows may say it protected your PC; choose More info, then Run anyway)."
   },
@@ -1898,7 +1990,8 @@
     "centerOnMe": "Centre on my location",
     "redraw": "Redraw map",
     "redrawUndo": "Undo",
-    "redrawTooltip": "Lay the whole chain out as a tree, home first, branches in columns.",
+    "redrawTooltipOwn": "Lay the whole chain out as a tree, home first, branches in columns. It grows {{direction}}, your direction in Settings.",
+    "redrawTooltipMap": "Lay the whole chain out as a tree, home first, branches in columns. It grows {{direction}}: this map sets its own direction, which overrides yours (change it in Map controls).",
     "autoRedrawOn": "Auto-redraw: on",
     "autoRedrawOff": "Auto-redraw: off",
     "autoRedrawTooltip": "Redraw the chain after every jump, for everyone on this map. It grows {{direction}}.",
@@ -2069,6 +2162,8 @@
     "browserNotifications": "Browser Notifications",
     "canvasNotFound": "Could not find the map canvas",
     "centerOnJump": "Re-centre on jump",
+    "followAnyJump": "Follow anyone's jumps",
+    "followAnyJumpHint": "When anyone on this map jumps, select their new system (and centre on it, with Re-centre on jump). Not while you're typing.",
     "centerOnSelect": "Re-centre on select",
     "closeOptions": "Close map options",
     "collapseGrace": "Collapse grace",
@@ -2362,6 +2457,7 @@
     "untangleLayoutBusy": "Untangling…",
     "untangleLayoutDone": "Untangled {{n}} system(s)",
     "untangleLayoutFailed": "Untangle failed",
+    "layoutBusy": "This map is already being laid out, or the server is busy. Try again in a moment.",
     "untangleLayoutTooLarge": "This map is too big to untangle (over {{max}} systems)",
     "untangleLayoutTooltip": "Rearrange by connections (not geography) to pull linked systems together and shorten crossing lines",
     "updateSettingFailed": "Failed to update setting",
@@ -2467,7 +2563,7 @@
     "mapLayoutPilot": "Each pilot's own setting",
     "mapLayoutHint": "How new systems are placed on this map, for everyone on it. Each pilot's own setting unless set here.",
     "autoRedraw": "Auto-redraw after each jump",
-    "placementOverridden": "This map sets its own layout, which overrides yours there.",
+    "placementOverridden": "This map uses its own layout ({{layout}}), set under Map layout in Map Controls. Your choice below applies to maps that leave it to each pilot.",
     "orgTheme": {
       "corp": "Corp theme",
       "corpNamed": "Corp theme: {{name}}",
@@ -2490,6 +2586,13 @@
       "jumps_other": "{{count}} jumps or more from home",
       "unused": "Once unused for",
       "hint": "Gate links never expire like wormholes, so routes flown far from home pile up. With this on, gate links that far out are removed once nobody has jumped them for a while, along with any system they leave unconnected. Home, locked and kept systems stay. Needs a home system."
+    },
+    "sigMaxAge": {
+      "label": "Remove old signatures",
+      "off": "Off",
+      "days_one": "{{count}} day without being seen",
+      "days_other": "{{count}} days without being seen",
+      "hint": "Signatures (sites and wormholes alike) that nobody has pasted again or edited for this long are removed, so systems no one rescans don't keep months-old rows. Combat sites can last up to 30 days. Signatures a connection is built on are left to the connection."
     }
   },
   "mass": {
@@ -2751,14 +2854,21 @@
     "bookmarkCopied": "Copied: {{name}}",
     "bookmarkCopyFailed": "Couldn't copy to clipboard",
     "chainReserve": "Give this hole the next chain number and copy its bookmark",
+    "chainWhichHole": "This system gets its chain number once you say which hole you jumped to get here. Click to answer.",
     "chainNumbered": "Chain number {{label}}: click to copy the bookmark",
-    "chainReservedClear": "Chain number {{label}}, reserved: click to copy the bookmark, right-click to give the number back",
+    "chainReservedClear": "Chain number {{label}}, reserved: click to copy the bookmark, double-click to change the number, right-click to give it back",
     "chainNumberAll": "Number all",
     "chainNumberAllHint": "Reserve chain numbers for every hole without one: statics first, then by signature ID",
     "chainNumberedAll": "Chain numbers reserved: {{count}}",
     "chainCleared": "Number {{label}} given back",
     "chainReserveFailed": "Couldn't reserve a chain number",
     "chainClearFailed": "Couldn't clear the chain number",
+    "chainChanged": "Chain number changed to {{label}}",
+    "chainInUse": "{{label}} is already in use on this map",
+    "chainNotChild": "{{label}} isn't a number for a hole out of this system",
+    "chainJumped": "This hole has been jumped: change the number on its system instead",
+    "chainChangeFailed": "Couldn't change the chain number",
+    "chainEditLabel": "Chain number",
     "colType": "Group",
     "colWh": "Type",
     "colLeadsTo": "Leads To",
@@ -3054,7 +3164,8 @@
     "add": "Add to watchlist",
     "appeared": "Watchlist: {{name}} ({{marker}}) is on the map",
     "notifTitle": "Watchlist match",
-    "duplicate": "Already on watchlist"
+    "duplicate": "Already on watchlist",
+    "noGroup": "No group"
   },
   "waypoint": {
     "setDestination": "Set Destination",
@@ -3297,34 +3408,73 @@
     "readOnly": "You can view this map but not add to it.",
     "locked": "This map is locked, so nothing is added to it.",
     "add": "Add to map",
+    "onOther": "It's also on: {{maps}}",
+    "switch": "Switch Maps",
+    "switchTo": "Switch to {{map}}",
     "hide": "Hide"
   },
   "scanPaste": {
     "otherCharacter": "Scan not pasted: only scans copied in {{name}}'s EVE window are used (Nexum app settings)."
   },
   "rollPlan": {
-    "title": "Pass plan",
+    "title": "Roll plan",
+    "shared": "Shared with everyone on this map. Add the ships rolling, fly the pass it suggests, then tap what the hole shows.",
     "addShip": "Add a ship",
     "myRoller": "My roller: {{name}} ({{cold}}/{{hot}})",
+    "pasteFit": "Paste a fit…",
+    "fitHint": "Paste a fit copied from EVE's fitting window or pyfa",
+    "fitLoading": "Loading ship data…",
+    "fitResult": "{{ship}}: {{cold}} cold, {{hot}} hot.",
+    "fitNoProp": "No afterburner or microwarpdrive, so hot is the same as cold.",
+    "fitNoHeader": "Start with the ship line, like [Dominix, Roller].",
+    "fitUnknownShip": "nexum doesn't know a ship called \"{{ship}}\". Check the first line is the ship, like [Dominix, Roller].",
+    "fitAdd": "Add ship",
+    "fitCancel": "Cancel",
     "removeShip": "Remove {{name}}",
-    "ship": "Ship",
-    "toggleHeat": "Switch between cold and hot",
+    "atHome": "On the home side",
+    "atFar": "On the far side",
+    "polarized": "Polarized: this ship can't go through this way again until the timer runs out",
+    "flyOut": "{{ship}} goes out {{heat}}: adds {{mass}}",
+    "flyBack": "{{ship}} comes back {{heat}}: adds {{mass}}",
+    "finisher": "Can be left",
+    "finisherTip": "Crit finisher: a ship you are happy to leave on the far side. The plan only sends it when nothing else is safe.",
+    "range": "Real total: {{lo}} to {{hi}} (listed ±10%)",
+    "rangeNarrowed": "Real total: {{lo}} to {{hi}} (from what the hole has shown)",
+    "conflict": "What the hole has shown doesn't add up (mass went through that wasn't counted, or a state was tapped by mistake). Using the listed ±10% until it's fixed: use Back a step.",
+    "saveConflict": "Someone else changed the roll plan at the same moment, so your change wasn't saved. It now shows theirs: check it and try again.",
+    "next": "Next:",
+    "nextOut": "{{ship}} out {{heat}} ({{mass}})",
+    "nextBack": "{{ship}} back {{heat}} ({{mass}})",
+    "cantClose": "The hole can't close on this pass.",
+    "mayClose": "About {{pct}}% chance the hole closes on this pass, with everyone home.",
+    "willClose": "The hole closes on this pass, with everyone home.",
+    "finisherGo": "Nothing else is safe: the finisher goes. It may be left on the far side.",
+    "waitFor": "Polarized: wait {{time}}.",
+    "flown": "Flown",
+    "noShips": "Add the ships rolling this hole to get a plan.",
+    "stop": "Stop: no pass is safe with these ships. Any pass could close the hole with a ship on the far side. Add a lighter ship, or one that can be left.",
+    "check": "More mass has gone through than this hole can hold. Check the hole: tap what it shows.",
+    "closedHome": "The hole has closed with everyone home.",
+    "closedStranded": "The hole has closed with {{ships}} on the far side.",
+    "shows": "The hole shows:",
+    "state": {
+      "fresh": "Fresh",
+      "reduced": "Reduced",
+      "crit": "Crit",
+      "closed": "Closed"
+    },
+    "stateTip": {
+      "fresh": "Not yet reduced: more than half its mass left",
+      "reduced": "Reduced: half or less of its mass left",
+      "crit": "Critical: a tenth or less of its mass left",
+      "closed": "The hole is gone"
+    },
     "out": "out",
     "back": "back",
-    "flown": "flown",
-    "removePass": "Remove this pass",
-    "outcome": {
-      "safe": "Mass used after this pass. The hole can't close on it.",
-      "risky": "Mass used after this pass. The hole might close on it.",
-      "collapse": "Mass used after this pass. The hole closes on it."
-    },
-    "strands": "Pass {{n}} could close the hole with {{ship}} on the far side.",
-    "addPass": "Add pass",
-    "flyNext": "Fly next",
-    "flyNextTitle": "{{ship}} goes through: adds {{mass}} to the mass used",
-    "undoFlown": "Undo flown",
+    "otherShip": "Other: {{ship}}",
+    "stepBack": "Back a step",
     "clear": "Clear plan",
-    "tooHeavy": "Too heavy for this hole (max jump {{max}})"
+    "clearTip": "Removes the ships. The passes and states stay, so you can still take them back."
   },
   "errorScreen": {
     "title": "Something went wrong",
@@ -3493,7 +3643,37 @@
     },
     "filter": "Filter...",
     "noMatch": "Nothing matches.",
-    "regionVia": "Nearest system: {{system}}"
+    "regionVia": "Nearest system: {{system}}",
+    "warhqHint": "Each empire's item trader for the campaigns: hand in what you hack from Drifter and Rogue caches here.",
+    "empires": {
+      "amarr": "Amarr",
+      "caldari": "Caldari",
+      "gallente": "Gallente",
+      "minmatar": "Minmatar"
+    },
+    "newFolder": "New folder",
+    "folderName": "Folder name",
+    "folderNamePlaceholder": "e.g. Trade runs",
+    "create": "Create",
+    "renameFolder": "Rename folder",
+    "deleteFolder": "Delete folder",
+    "deleteFolderConfirm": "Delete the folder \"{{name}}\" and the systems in it? Your map isn't changed.",
+    "addSystem": "Add a system",
+    "system": "System",
+    "systemPlaceholder": "Type a system name",
+    "label": "Label",
+    "labelPlaceholder": "Optional, e.g. Sell loot here",
+    "pickSystem": "Pick a system from the list.",
+    "add": "Add",
+    "editLabel": "Edit label",
+    "removeFromFolder": "Remove from folder",
+    "folderEmpty": "No systems yet. Add one with + or right-click a system on the map.",
+    "here": "You're here",
+    "noRoute": "No route",
+    "folderFull": "A folder holds up to {{n}} systems.",
+    "foldersFull": "You can have up to {{n}} folders.",
+    "addToFolder": "Add to folder",
+    "addToFolderTitle": "Add to {{folder}}"
   },
   "pilots": {
     "feed": "Intel channels",
@@ -3533,12 +3713,16 @@
     "seenHere": "Watched pilots seen here: {{list}}",
     "suggestions": "Pilots seen on your maps"
   },
+  "saveFile": {
+    "savedTo": "Saved to {{path}}",
+    "saved": "Saved {{name}}",
+    "downloaded": "Downloaded {{name}} (to your browser's downloads folder)"
+  },
   "settingsTransfer": {
     "title": "Your settings",
     "hint": "Save all your settings to a file, then import it into another nexum (a corp's own, or a self-hosted one) to pick up where you left off. Pixel sizes and an uploaded background picture stay on this device.",
     "export": "Export settings",
     "import": "Import settings",
-    "exported": "Settings saved to a file.",
     "exportFailed": "Couldn't export your settings.",
     "bad": "That isn't a nexum settings file.",
     "confirm_one": "This file holds {{count}} setting. Importing replaces yours where the file has one.",
@@ -3594,5 +3778,91 @@
     "hint": "Keeps this link on the sides it uses now when systems move or the map is redrawn. Shift + drag a side dot to move its links (select one link first to move just that one); Shift + double-click a side dot to lock that side.",
     "endLocked": "Link end locked here (orange dot): this link stays on this side. Shift + double-click again to unlock.",
     "endUnlocked": "Link end unlocked."
+  },
+  "tour": {
+    "take": "Take the tour",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip tour",
+    "done": "Done",
+    "more": "Show me more ({{count}})",
+    "moreHint": "That's the basics. Want a closer look at each tool?",
+    "stepOf": "{{n}} of {{total}}",
+    "learnMore": "Learn more",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to nexum",
+        "body": "A shared wormhole map for you and your corp. This tour shows the main parts in about a minute. Use the buttons or arrow keys; Esc ends it any time."
+      },
+      "map": {
+        "title": "Your map",
+        "body": "Systems and the connections between them. With jump tracking on, systems are added as you fly. Right-click empty space to add one by hand, and drag from one system to another to link them."
+      },
+      "pilot": {
+        "title": "You",
+        "body": "Your character, ship and current system. Click the system name to find it on the map. You can add and switch characters here too."
+      },
+      "maps": {
+        "title": "Your maps",
+        "body": "Switch between maps and create new ones. A corp or alliance map is shared with everyone on it."
+      },
+      "signatures": {
+        "title": "Signatures",
+        "body": "Click a system to open its panel. In EVE, select everything in the probe scanner (Ctrl+A), copy it (Ctrl+C), then paste (Ctrl+V) with the system open to add every signature at once.",
+        "missing": "Click any system on the map to see its signatures."
+      },
+      "panes": {
+        "title": "Side panes",
+        "body": "Watchlist, intel, route planner, chains and more. Drag a pane to reorder it, or pop it out into its own window."
+      },
+      "tools": {
+        "title": "Tools",
+        "body": "Wormhole types, recent kills, jump planner, d-scan, heatmaps, chain exits and map options."
+      },
+      "settings": {
+        "title": "Settings",
+        "body": "Layout, colours, signatures and keyboard shortcuts. You can take this tour again from here."
+      },
+      "whChart": {
+        "title": "Wormhole types",
+        "body": "Look up any wormhole type: where it spawns, where it leads, the largest ship it takes, its mass and its lifetime."
+      },
+      "killLog": {
+        "title": "Recent kills",
+        "body": "Kills in the systems on this map, so you can see where there is trouble."
+      },
+      "jumpPlanner": {
+        "title": "Jump planner",
+        "body": "Plan capital jump routes: range, docking, systems to avoid or prefer, and saved plans."
+      },
+      "dscan": {
+        "title": "D-scan analyser",
+        "body": "Paste a directional scan to see what is out there, grouped by ship type, and share it as a link."
+      },
+      "heatmap": {
+        "title": "Heatmaps",
+        "body": "Colour the map by activity, such as kills or jumps, to spot busy systems at a glance."
+      },
+      "exits": {
+        "title": "Useful systems & chain exits",
+        "body": "The nearest trade hubs, stations and other useful systems, and on the second tab the ways out of your chain."
+      },
+      "mapOptions": {
+        "title": "Map options",
+        "body": "Tidy and untangle the layout, map controls, sharing, bookmarks, import and export."
+      },
+      "trackJumps": {
+        "title": "Jump tracking",
+        "body": "When on, nexum follows your character and adds the systems you jump into. Turn it off to fly without changing the map."
+      },
+      "search": {
+        "title": "Search",
+        "body": "Press Ctrl+K (Cmd+K on a Mac) to find any system on any of your maps."
+      },
+      "help": {
+        "title": "Help",
+        "body": "The full guide, with how-tos for everything. Fly safe!"
+      }
+    }
   }
 }

@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import { inferredSize } from '../utils/wormholeSize';
 import { wormholeTypesSnapshot } from '../hooks/useWormholeTypes';
 import { enqueue, isPermanentRejection } from './pendingQueue';
+import { readPlan, nextSave } from '../utils/rollPlanner';
 import { toast } from '../utils/toastStore';
 import type { WormholeMap, MapSystem, MapConnection, SavedRoute, SystemClass, WormholeEffect } from '../types';
 import type { WhSig, UndivedHole } from '../utils/undivedWormholes';
@@ -161,16 +162,52 @@ function scheduleUniformRecompute(): void {
 // maps don't clobber each other through a shared timer slot.
 const nameTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+// System deletes run at most 3 at a time. Each one locks the map's row on the
+// server for its transaction, so removing a big selection at once held every
+// database connection and stalled everyone else's requests behind it.
+const DELETE_CONCURRENCY = 3;
+let deletesRunning = 0;
+const deleteQueue: Array<() => void> = [];
+function gatedDelete<T>(run: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const start = () => {
+      deletesRunning++;
+      run().then(resolve, reject).finally(() => {
+        deletesRunning--;
+        deleteQueue.shift()?.();
+      });
+    };
+    if (deletesRunning < DELETE_CONCURRENCY) start(); else deleteQueue.push(start);
+  });
+}
+
+// Moves are gathered per map and sent together half a second after the last
+// one, a few hundred per request (POST /positions): a redraw of a big map used
+// to send one PATCH per system, ran into the rate limit and lost the rest.
+const pendingMoves = new Map<string, Map<string, { x: number; y: number }>>();
+const MOVES_PER_REQUEST = 500;
+
 function syncMove(mapId: string, systemId: string, position: { x: number; y: number }) {
-  const key = `${mapId}:${systemId}`;
-  clearTimeout(moveTimers.get(key));
-  moveTimers.set(key, setTimeout(() => {
-    api(`/api/maps/${mapId}/systems/${systemId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ position }),
+  let moves = pendingMoves.get(mapId);
+  if (!moves) { moves = new Map(); pendingMoves.set(mapId, moves); }
+  moves.set(systemId, position);
+  clearTimeout(moveTimers.get(mapId));
+  moveTimers.set(mapId, setTimeout(() => flushMoves(mapId), 500));
+}
+
+function flushMoves(mapId: string) {
+  clearTimeout(moveTimers.get(mapId));
+  moveTimers.delete(mapId);
+  const batch = pendingMoves.get(mapId);
+  pendingMoves.delete(mapId);
+  if (!batch?.size) return;
+  const all = [...batch].map(([id, p]) => ({ id, x: p.x, y: p.y }));
+  for (let i = 0; i < all.length; i += MOVES_PER_REQUEST) {
+    api(`/api/maps/${mapId}/positions`, {
+      method: 'POST',
+      body: JSON.stringify({ positions: all.slice(i, i + MOVES_PER_REQUEST) }),
     }).catch(console.error);
-    moveTimers.delete(key);
-  }, 500));
+  }
 }
 
 // Placeholder used before any map is loaded. `id: ''` is the unloaded
@@ -381,7 +418,11 @@ interface MapStore {
     opts?: { eveSystemId?: number | null; effect?: WormholeEffect; statics?: string[]; regionName?: string | null; npcType?: string | null },
   ) => string;
   updateSystem: (id: string, updates: Partial<Omit<MapSystem, 'id'>>, opts?: { skipUndo?: boolean }) => void;
-  removeSystem: (id: string) => void;
+  /** `farSigs`: what happens to the signatures in other systems that led here.
+   *  'clear' (default) blanks where they lead; 'delete' removes them. */
+  removeSystem: (id: string, opts?: { farSigs?: 'clear' | 'delete'; alsoRemoving?: string[] }) => void;
+  /** Remove several at once; signatures between them go with their own system. */
+  removeSystems: (ids: string[], farSigs?: 'clear' | 'delete') => void;
   lockSystem: (id: string) => void;
   moveSystem: (id: string, position: { x: number; y: number }, opts?: { skipUndo?: boolean }) => void;
 
@@ -505,7 +546,7 @@ export type RemoteEvent =
   | { type: 'route.update';      id: string; updates: Partial<SavedRoute> }
   | { type: 'route.remove';      id: string }
   | { type: 'route.reorder';     orderedIds: string[] }
-  | { type: 'map.meta';          name?: string; locked?: boolean; allowAsMergeSource?: boolean; allowAsMergeDestination?: boolean; skipKspace?: boolean; crossMapSync?: boolean; lazyRemoveWormholes?: boolean; collapseGraceHours?: number; gateExpiry?: { jumps: number; hours: number } | null; bookmarkFormat?: string | null; siteBookmarkFormat?: string | null; chainNumbering?: boolean; theme?: { name: string; seeds: { primary: string; highlight: string; bg: string; accent: string } } | null; autoRedraw?: boolean; placementPattern?: '' | 'clockwise' | 'flower'; placementDirection?: 'east' | 'south' | 'west' | 'north' }
+  | { type: 'map.meta';          name?: string; locked?: boolean; allowAsMergeSource?: boolean; allowAsMergeDestination?: boolean; skipKspace?: boolean; crossMapSync?: boolean; lazyRemoveWormholes?: boolean; collapseGraceHours?: number; gateExpiry?: { jumps: number; hours: number } | null; sigMaxAgeDays?: number | null; bookmarkFormat?: string | null; siteBookmarkFormat?: string | null; chainNumbering?: boolean; theme?: { name: string; seeds: { primary: string; highlight: string; bg: string; accent: string } } | null; autoRedraw?: boolean; placementPattern?: '' | 'clockwise' | 'flower'; placementDirection?: 'east' | 'south' | 'west' | 'north' }
   | { type: 'map.resync' }
   | { type: 'sig.changed';       systemId: string }
   | { type: 'structure.changed'; systemId: string }
@@ -527,7 +568,38 @@ function savePref(patch: Record<string, unknown>): void {
   prefsChannel?.postMessage(patch);
 }
 
+// Roll plan saves to one connection go one at a time, in order: each counts on
+// from the one before (utils/rollPlanner nextSave), so two sent together could
+// otherwise arrive swapped and the second be refused.
+const rollSaves = new Map<string, Promise<unknown>>();
+function inOrder<T>(connId: string, send: () => Promise<T>): Promise<T> {
+  const p = (rollSaves.get(connId) ?? Promise.resolve()).catch(() => {}).then(send);
+  rollSaves.set(connId, p);
+  const done = () => { if (rollSaves.get(connId) === p) rollSaves.delete(connId); };
+  p.then(done, done);
+  return p;
+}
+
+type RollCurrent = Pick<MapConnection, 'rollPlan' | 'massUsed' | 'massStatus' | 'broken'>;
+/** The connection as it is on the server, when a roll plan save was refused. */
+function rollConflict(err: unknown): RollCurrent | null {
+  const e = err as { status?: unknown; body?: { current?: unknown } } | null;
+  const cur = e?.status === 409 ? e.body?.current : undefined;
+  return cur && typeof cur === 'object' ? cur as RollCurrent : null;
+}
+
 export const useMapStore = create<MapStore>()((set, get) => {
+
+  // Someone else saved the roll plan first, so this save was refused: show
+  // the connection as it really is now, and say so.
+  function applyRollConflict(connId: string, cur: RollCurrent): void {
+    set((s) => ({
+      map: { ...s.map, connections: s.map.connections.map((c) => (c.id === connId ? {
+        ...c, rollPlan: cur.rollPlan, massUsed: cur.massUsed, massStatus: cur.massStatus, broken: cur.broken,
+      } : c)) },
+    }));
+    toast.show(i18n.t('rollPlan.saveConflict'), { kind: 'error', ttlMs: 7000, dedupeKey: `roll-conflict:${connId}` });
+  }
 
   async function applyUndo(cmd: UndoCommand): Promise<void> {
     const { activeMapId } = get();
@@ -688,18 +760,29 @@ export const useMapStore = create<MapStore>()((set, get) => {
 
       case 'update_connection': {
         if (cmd.prev.broken === false) void restoreScoutFor([cmd.connectionId], scoutDeps);
+        // Putting an older roll plan back is a new save of it.
+        let prev = cmd.prev;
+        if ('rollPlan' in prev) {
+          const now = get().map.connections.find((c) => c.id === cmd.connectionId);
+          prev = { ...prev, rollPlan: nextSave(readPlan(prev.rollPlan), readPlan(now?.rollPlan)) };
+        }
         set((s) => ({
           map: {
             ...s.map,
             connections: s.map.connections.map((c) =>
-              c.id === cmd.connectionId ? { ...c, ...cmd.prev } : c,
+              c.id === cmd.connectionId ? { ...c, ...prev } : c,
             ),
           },
         }));
-        await api(`/api/maps/${activeMapId}/connections/${cmd.connectionId}`, {
+        const send = () => api(`/api/maps/${activeMapId}/connections/${cmd.connectionId}`, {
           method: 'PATCH',
-          body: JSON.stringify(cmd.prev),
-        }).catch(console.error);
+          body: JSON.stringify(prev),
+        });
+        await ('rollPlan' in prev ? inOrder(cmd.connectionId, send) : send()).catch((err) => {
+          const cur = rollConflict(err);
+          if (cur) applyRollConflict(cmd.connectionId, cur);
+          else console.error(err);
+        });
         break;
       }
 
@@ -891,8 +974,9 @@ export const useMapStore = create<MapStore>()((set, get) => {
       // rename or position-save fires against the next map after switch.
       for (const t of nameTimers.values()) clearTimeout(t);
       nameTimers.clear();
-      for (const t of moveTimers.values()) clearTimeout(t);
-      moveTimers.clear();
+      // Moves carry their own map's id, so send them now rather than drop
+      // them: a system moved just before the switch keeps its place.
+      for (const id of [...pendingMoves.keys()]) flushMoves(id);
 
       // Re-selecting the CURRENT map is a resync (SSE reconnect after the tab
       // was backgrounded, or the merge resync event), not a real switch. Keep
@@ -1318,7 +1402,19 @@ export const useMapStore = create<MapStore>()((set, get) => {
       }
     },
 
-    removeSystem: (id) => {
+    removeSystems: (ids, farSigs = 'clear') => {
+      // Worked out before any goes: each removal takes its links off the map.
+      const going = new Set(ids);
+      const linked = new Map<string, string[]>(ids.map((id) => [id, []]));
+      for (const c of get().map.connections) {
+        if (!going.has(c.sourceId) || !going.has(c.targetId)) continue;
+        linked.get(c.sourceId)!.push(c.targetId);
+        linked.get(c.targetId)!.push(c.sourceId);
+      }
+      for (const id of going) get().removeSystem(id, { farSigs, alsoRemoving: linked.get(id) });
+    },
+
+    removeSystem: (id, { farSigs = 'clear', alsoRemoving = [] } = {}) => {
       placementFixes.delete(id);
       const { activeMapId, map } = get();
       const sys = map.systems.find((s) => s.id === id);
@@ -1337,8 +1433,9 @@ export const useMapStore = create<MapStore>()((set, get) => {
       }));
       if (activeMapId) {
         const url = `/api/maps/${activeMapId}/systems/${id}`;
-        api(url, { method: 'DELETE' }).catch(() =>
-          enqueue(`removeSystem:${id}`, url, 'DELETE', ''),
+        const body = JSON.stringify({ farSigs, alsoRemoving });
+        gatedDelete(() => api(url, { method: 'DELETE', body })).catch(() =>
+          enqueue(`removeSystem:${id}`, url, 'DELETE', body),
         );
       }
     },
@@ -1502,7 +1599,11 @@ export const useMapStore = create<MapStore>()((set, get) => {
       if (activeMapId) {
         const url  = `/api/maps/${activeMapId}/connections/${id}`;
         const body = JSON.stringify(updates);
-        api(url, { method: 'PATCH', body }).catch((err) => {
+        const send = () => api(url, { method: 'PATCH', body });
+        ('rollPlan' in updates ? inOrder(id, send) : send()).catch((err) => {
+          // A roll plan save made from an out-of-date plan: nothing was saved.
+          const cur = rollConflict(err);
+          if (cur) { applyRollConflict(id, cur); return; }
           // A jump type the server won't accept (a protected stargate, or one
           // the SDE rules out): show the type it really has, don't retry.
           if (conn && updates.connectionType !== undefined && isPermanentRejection(err)) {
@@ -1715,6 +1816,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
             ...(event.lazyRemoveWormholes !== undefined ? { lazyRemoveWormholes: event.lazyRemoveWormholes } : {}),
             ...(event.collapseGraceHours !== undefined ? { collapseGraceHours: event.collapseGraceHours } : {}),
             ...(event.gateExpiry !== undefined ? { gateExpiry: event.gateExpiry } : {}),
+            ...(event.sigMaxAgeDays !== undefined ? { sigMaxAgeDays: event.sigMaxAgeDays } : {}),
             ...(event.bookmarkFormat !== undefined ? { bookmarkFormat: event.bookmarkFormat } : {}),
             ...(event.siteBookmarkFormat !== undefined ? { siteBookmarkFormat: event.siteBookmarkFormat } : {}),
             ...(event.chainNumbering !== undefined ? { chainNumbering: event.chainNumbering } : {}),
@@ -1731,8 +1833,14 @@ export const useMapStore = create<MapStore>()((set, get) => {
         }
         case 'map.resync': {
           // Bulk change (merge) — re-fetch the active map authoritatively.
+          // Every viewer gets this at once, so each waits a random moment
+          // (up to 2s) rather than all reloading the whole map together.
           const id = get().activeMapId;
-          if (id) void get().switchMap(id);
+          if (id) {
+            setTimeout(() => {
+              if (get().activeMapId === id) void get().switchMap(id);
+            }, Math.random() * 2_000);
+          }
           break;
         }
         case 'sig.changed': {

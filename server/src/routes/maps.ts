@@ -1,3 +1,5 @@
+import { sanitizeRollPlan } from '../services/rollPlan.js';
+import { adsOn, adFreeFor } from '../services/corpAds.js';
 import express, { Router } from 'express';
 import { esiFetch } from '../utils/esi.js';
 import { getScoutConnections } from './scout.js';
@@ -12,7 +14,7 @@ import type { Request, Response } from 'express';
 import { db } from '../db.js';
 import type { PoolClient } from 'pg';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { authUser, isAdmin, isAllianceAdmin, canEditTopology } from '../middleware/authContext.js';
+import { authUser, isAdmin, isAllianceAdmin, canEditTopology, type Role } from '../middleware/authContext.js';
 import { config } from '../config.js';
 import { standingPermitsTarget, grantKindAllowedForInstall, requiresPositiveStanding } from '../services/accessGrants.js';
 import { getValidToken } from '../utils/eveToken.js';
@@ -22,9 +24,11 @@ import { resolveOwnerId } from '../utils/owner.js';
 import { mapCapFor, countPersonalMaps, mapAllowanceFor } from '../services/mapAllowance.js';
 import { parseMapBackup, restoreMapBackup, buildMapBackup, BackupError, MAX_BACKUP_SYSTEMS } from '../services/mapBackup.js';
 import { selectClip, pasteIntoMap, MAX_PASTE_CHAINS } from '../services/mapPaste.js';
-import { untangleLayout, MAX_UNTANGLE_SYSTEMS } from '../services/untangleLayout.js';
+import { SIG_MAX_AGE_DAYS_MAX } from '../services/sigAgeSweep.js';
+import { MAX_UNTANGLE_SYSTEMS } from '../services/untangleLayout.js';
+import { runLayout, LayoutTimeoutError, LayoutBusyError } from '../services/layoutRunner.js';
 import {
-  assignChainNumber, reserveChainNumbers, clearChainReservation, dropStaleReservations, dropOrphanedChainNumbers,
+  assignChainNumber, reserveChainNumbers, clearChainReservation, setReservedNumber, dropStaleReservations, dropOrphanedChainNumbers,
   chainLabelCheck, moveChainNumbers, clearReservationsFor,
   CHAIN_LABEL_RE, MAX_CHAIN_LABEL_LEN,
 } from '../services/chainNumber.js';
@@ -32,7 +36,7 @@ import { resolveEntityNames } from '../services/entityNames.js';
 import { audit } from '../services/audit.js';
 import { publishToMap } from '../services/mapEvents.js';
 import { streamMapEvents } from '../services/mapStream.js';
-import { trashSystem, trashConnection, restoreSystem, restoreConnection } from '../services/mapTrash.js';
+import { trashSystem, trashConnection, restoreSystem, restoreConnection, type FarSig } from '../services/mapTrash.js';
 import { listVisibleMaps, loadFullMap, loadSystemSignatures, loadSystemAnomalies, loadSystemStructures, CONNECTION_COLS } from '../services/mapRead.js';
 import {
   connectionTypeError, connectionEndpointEveIds, systemEveIds, isProtectedGate, PROTECTED_GATE_ERROR,
@@ -56,7 +60,7 @@ import { buildKillRow } from '../services/killFeed.js';
 import { recentKillsForSystems } from '../services/killBuffer.js';
 import { storedKills, windowSeconds } from './killboard.js';
 import { twNotesBySystem } from '../utils/tripwireNotes.js';
-import { recordMapAudit, auditActor, systemLabel, connectionLabel, chainLabel, MAP_AUDIT_RETENTION_DAYS } from '../services/mapAudit.js';
+import { recordMapAudit, auditActor, systemLabel, inSystemLabel, connectionLabel, chainLabel, MAP_AUDIT_RETENTION_DAYS } from '../services/mapAudit.js';
 import { W_MASS, W_SIZE, wandererSystemId, wandererLife, wandererSig, type WSystem, type WConn, type WSig } from '../services/wandererImport';
 
 const log = createLogger('maps');
@@ -1157,7 +1161,7 @@ mapsRouter.get('/allowance', async (req, res) => {
   const donations = a.enabled && ownerId != null
     ? (await db.query(
         `SELECT amount, occurred_at AS "occurredAt"
-           FROM isk_donations WHERE owner_id = $1
+           FROM isk_donations WHERE owner_id = $1 AND purpose = 'maps'
           ORDER BY occurred_at DESC LIMIT 20`, [ownerId])).rows
     : [];
   // Resolve the recipient corp's NAME server-side rather than shipping a
@@ -1170,6 +1174,9 @@ mapsRouter.get('/allowance', async (req, res) => {
     corpId,
     corpName: corpId ? (names?.get(corpId)?.name ?? null) : null,
     donations,
+    // With adverts on, an account can send its donations to hiding them
+    // instead: the window says so, so ISK meant for maps doesn't go there.
+    adFree: adsOn() ? { ...(await adFreeFor(ownerId)), priceIsk: config.ads.freePriceIsk, days: config.ads.freeDays } : null,
   });
 });
 
@@ -1188,6 +1195,31 @@ mapsRouter.get('/homes', async (req, res) => {
     [mapIds],
   );
   res.json({ homes: rows });
+});
+
+// GET /api/maps/with-system/:eveSystemId -- the caller's visible maps that have
+// this system on them, by name. The "isn't on this map" notice uses it to offer
+// a switch to a map that does have the system the pilot is in. Only maps the
+// caller can already see (visibleMapIds), so it reveals nothing new. Registered
+// above /:mapId so the literal path wins the match.
+mapsRouter.get('/with-system/:eveSystemId', async (req, res) => {
+  const eveSystemId = Number(req.params.eveSystemId);
+  if (!Number.isInteger(eveSystemId) || eveSystemId <= 0) {
+    return res.status(400).json({ error: 'Invalid system id' });
+  }
+  const mapIds = await visibleMapIds(req);
+  if (mapIds.length === 0) return res.json({ maps: [] });
+  const { rows } = await db.query<{ id: string; name: string }>(
+    `SELECT DISTINCT m.id, m.name
+       FROM map_systems ms
+       JOIN maps m ON m.id = ms.map_id
+      WHERE ms.map_id = ANY($1::uuid[])
+        AND ms.eve_system_id = $2
+      ORDER BY m.name
+      LIMIT 10`,
+    [mapIds, eveSystemId],
+  );
+  res.json({ maps: rows });
 });
 
 // POST /api/maps
@@ -2941,7 +2973,14 @@ mapsRouter.get('/:mapId', async (req, res) => {
   // Surface the caller's access so the client can hide edit UI it would 403 on.
   // Authoritative check still happens per-write server-side; this is UX only.
   // shareCanWrite is only meaningful for accessKind 'shared'.
-  res.json({ ...full, accessKind: access.accessKind, shareCanWrite: access.shareCanWrite ?? null });
+  // The public link is for those who can manage sharing: a view-only
+  // recipient or a plain member could otherwise keep the link after their
+  // own access is taken away.
+  const out: Record<string, unknown> = { ...full, accessKind: access.accessKind, shareCanWrite: access.shareCanWrite ?? null };
+  if (!canManageMap(access, req)) {
+    delete out.shareToken; delete out.shareExpiresAt;
+  }
+  res.json(out);
 });
 
 // GET /api/maps/:mapId/events — SSE stream of live edits for this map. Scoped
@@ -3077,11 +3116,11 @@ const PLACEMENT_DIRECTIONS = new Set(['east', 'south', 'west', 'north']);
 // toggle merge-source eligibility (corp maps, full/admin only)
 mapsRouter.patch('/:mapId', async (req, res) => {
   const { mapId } = req.params;
-  const { name, locked, allowAsMergeSource, allowAsMergeDestination, lazyRemoveWormholes, collapseGraceHours, bookmarkFormat, siteBookmarkFormat, skipKspace, crossMapSync, chainNumbering, autoRedraw, placementPattern, placementDirection, theme, gateExpiry } = req.body as {
+  const { name, locked, allowAsMergeSource, allowAsMergeDestination, lazyRemoveWormholes, collapseGraceHours, bookmarkFormat, siteBookmarkFormat, skipKspace, crossMapSync, chainNumbering, autoRedraw, placementPattern, placementDirection, theme, gateExpiry, sigMaxAgeDays } = req.body as {
     name?: string; locked?: boolean; allowAsMergeSource?: boolean; allowAsMergeDestination?: boolean;
     lazyRemoveWormholes?: boolean; collapseGraceHours?: number; bookmarkFormat?: string | null; siteBookmarkFormat?: string | null; skipKspace?: boolean;
     crossMapSync?: boolean; chainNumbering?: boolean; autoRedraw?: boolean; placementPattern?: string; placementDirection?: string;
-    theme?: unknown; gateExpiry?: unknown;
+    theme?: unknown; gateExpiry?: unknown; sigMaxAgeDays?: unknown;
   };
 
   const access = await requireMapWrite(res, mapId, req);
@@ -3221,7 +3260,9 @@ mapsRouter.patch('/:mapId', async (req, res) => {
   // Gate links far from home expiring takes things off everyone's map, so the
   // same people decide it. null turns it off.
   let normalizedGateExpiry: { jumps: number; hours: number } | null | undefined;
-  if (bookmarkFormat !== undefined || siteBookmarkFormat !== undefined || chainNumbering !== undefined || theme !== undefined || gateExpiry !== undefined) {
+  // Removing signatures nobody has seen for N days, likewise.
+  let normalizedSigMaxAge: number | null | undefined;
+  if (bookmarkFormat !== undefined || siteBookmarkFormat !== undefined || chainNumbering !== undefined || theme !== undefined || gateExpiry !== undefined || sigMaxAgeDays !== undefined) {
     const role = req.session.role ?? 'readonly';
     if (access.accessKind === 'shared') {
       res.status(403).json({ error: 'Only the map owner can change the shared bookmark format' }); return;
@@ -3268,6 +3309,14 @@ mapsRouter.patch('/:mapId', async (req, res) => {
       sets.push(`gate_expire_jumps = $${vals.length + 1}`); vals.push(normalizedGateExpiry?.jumps ?? null);
       sets.push(`gate_expire_hours = $${vals.length + 1}`); vals.push(normalizedGateExpiry?.hours ?? null);
     }
+    if (sigMaxAgeDays !== undefined) {
+      const n = sigMaxAgeDays === null ? null : Number(sigMaxAgeDays);
+      if (n !== null && (!Number.isInteger(n) || n < 1 || n > SIG_MAX_AGE_DAYS_MAX)) {
+        res.status(400).json({ error: `sigMaxAgeDays must be null or a whole number of days, 1-${SIG_MAX_AGE_DAYS_MAX}` }); return;
+      }
+      normalizedSigMaxAge = n;
+      sets.push(`sig_max_age_days = $${vals.length + 1}`); vals.push(n);
+    }
   }
 
   if (sets.length === 1) { res.status(400).json({ error: 'Nothing to update' }); return; }
@@ -3293,6 +3342,7 @@ mapsRouter.patch('/:mapId', async (req, res) => {
       ...(chainNumbering !== undefined ? { chainNumbering: chainNumbering === true } : {}),
       ...(normalizedTheme !== undefined ? { theme: normalizedTheme } : {}),
       ...(normalizedGateExpiry !== undefined ? { gateExpiry: normalizedGateExpiry } : {}),
+      ...(normalizedSigMaxAge !== undefined ? { sigMaxAgeDays: normalizedSigMaxAge } : {}),
       ...(autoRedraw !== undefined ? { autoRedraw: autoRedraw === true } : {}),
       ...(placementPattern !== undefined ? { placementPattern } : {}),
       ...(placementDirection !== undefined ? { placementDirection } : {}),
@@ -3304,6 +3354,7 @@ mapsRouter.patch('/:mapId', async (req, res) => {
       chainNumbering: chainNumbering === undefined ? undefined : chainNumbering === true,
       autoRedraw: autoRedraw === undefined ? undefined : autoRedraw === true,
       placementPattern, placementDirection, theme: normalizedTheme, gateExpiry: normalizedGateExpiry,
+      sigMaxAgeDays: normalizedSigMaxAge,
     };
     const values = Object.fromEntries(Object.entries(settings).filter(([, v]) => v !== undefined));
     recordMapAudit(req, mapId, { action: 'map.update', targetId: mapId, details: { fields: Object.keys(values), values } });
@@ -3317,23 +3368,10 @@ mapsRouter.delete('/:mapId', async (req, res) => {
   const access = await getMapAccess(mapId, req);
   if (!access) { res.status(404).json({ error: 'Map not found' }); return; }
 
-  // Same as sharing: account-level ownership, not the creating character. An
-  // alt could not delete a map its own account made (admins were unaffected,
-  // which is what kept this hidden).
-  const isOwner       = access.accessKind === 'owner';
-  const isCorpMap     = access.corpId !== null;
-  const isAllianceMap = access.allianceId !== null;
-  const role          = req.session.role ?? 'readonly';
-
-  if (isAllianceMap && !isAllianceAdmin(role)) {
-    res.status(403).json({ error: 'Only an alliance admin can delete alliance maps' }); return;
-  }
-  if (isCorpMap && !isAdmin(role)) {
-    res.status(403).json({ error: 'Only admins can delete corp maps' }); return;
-  }
-  if (!isOwner && !isAdmin(role)) {
-    res.status(403).json({ error: 'Not authorised' }); return;
-  }
+  // The same rule as sharing (manageRefusal): the owner of a personal map, an
+  // admin of the map's own corp or alliance; never a share recipient.
+  const refusal = manageRefusal(access, req, 'delete');
+  if (refusal) { res.status(403).json({ error: refusal }); return; }
 
   await db.query(`DELETE FROM maps WHERE id = $1`, [mapId]);
   res.json({ ok: true });
@@ -3510,6 +3548,29 @@ mapsRouter.delete('/:mapId/systems/:systemId/signatures/:sigId/chain-number', as
   res.status(cleared ? 200 : 409).json({ ok: cleared });
 });
 
+// PUT /api/maps/:mapId/systems/:systemId/signatures/:sigId/chain-number { label }
+// -- change the number reserved on an unjumped hole (double-click in the
+// signature pane). 409 notReserved / inUse, 400 notChild or a bad label.
+mapsRouter.put('/:mapId/systems/:systemId/signatures/:sigId/chain-number', async (req, res) => {
+  const { mapId, systemId, sigId } = req.params;
+  const label = (req.body as { label?: unknown }).label;
+  if (!UUID_RE.test(mapId) || !UUID_RE.test(systemId) || !UUID_RE.test(sigId)) {
+    res.status(400).json({ error: 'invalid ids' }); return;
+  }
+  if (typeof label !== 'string' || !label || label.length > MAX_CHAIN_LABEL_LEN || !CHAIN_LABEL_RE.test(label)) {
+    res.status(400).json({ error: 'badLabel' }); return;
+  }
+  const access = await requireMapContentWrite(res, mapId, req);
+  if (!access) return;
+  if (!(await verifySystemInMap(res, systemId, mapId))) return;
+  const out = await setReservedNumber(mapId, systemId, sigId, label);
+  if (out === 'ok') {
+    publishToMap(mapId, { type: 'sig.changed', actor: null, systemId });
+    res.json({ ok: true, chainLabel: label }); return;
+  }
+  res.status(out === 'notChild' ? 400 : 409).json({ error: out });
+});
+
 // Custom labels: '<kind>:<color>:<value>', kind t|i, color '#RRGGBB' or empty;
 // legacy '<kind>:<value>' without a colour still accepted.
 const CUSTOM_LABEL_PATTERNS = [
@@ -3543,6 +3604,49 @@ export function invalidSystemField(u: Record<string, unknown>): string | null {
       && u.statics.every((x) => typeof x === 'string' && x.length <= 8))) return 'statics';
   return null;
 }
+
+// POST /api/maps/:mapId/positions — move many systems in one request
+// ({ positions: [{ id, x, y }] }, up to 1,000). A redraw or a dragged selection
+// used to send one PATCH per system: on a big map that ran into the rate limit
+// (the rest were lost) and queued every other request behind them. Same rules
+// as a single move; viewers get the same system.update per system.
+const MAX_BULK_POSITIONS = 1000;
+mapsRouter.post('/:mapId/positions', async (req, res) => {
+  const { mapId } = req.params;
+  const list = (req.body as { positions?: unknown })?.positions;
+  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_BULK_POSITIONS) {
+    res.status(400).json({ error: `positions must be 1-${MAX_BULK_POSITIONS} entries` }); return;
+  }
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e6;
+  const ids: string[] = [], xs: number[] = [], ys: number[] = [];
+  const seen = new Set<string>();
+  for (const p of list as Array<{ id?: unknown; x?: unknown; y?: unknown }>) {
+    if (!p || typeof p.id !== 'string' || !UUID_RE.test(p.id) || !num(p.x) || !num(p.y)) {
+      res.status(400).json({ error: 'invalid position' }); return;
+    }
+    if (seen.has(p.id)) continue;
+    seen.add(p.id);
+    ids.push(p.id); xs.push(p.x as number); ys.push(p.y as number);
+  }
+  const access = await requireMapWrite(res, mapId, req);
+  if (!access) return;
+
+  const { rows } = await db.query<{ id: string; x: number; y: number }>(
+    `UPDATE map_systems ms
+        SET position_x = v.x, position_y = v.y, last_activity_at = NOW()
+       FROM unnest($2::uuid[], $3::float8[], $4::float8[]) AS v(id, x, y)
+      WHERE ms.id = v.id AND ms.map_id = $1
+      RETURNING ms.id, v.x, v.y`,
+    [mapId, ids, xs, ys],
+  );
+  if (rows.length) await touchMap(mapId);
+  const actor = req.get('x-client-id') ?? null;
+  for (const r of rows) {
+    publishToMap(mapId, { type: 'system.update', actor, id: r.id, updates: { position: { x: r.x, y: r.y } } });
+  }
+  res.json({ ok: true, moved: rows.length });
+});
 
 mapsRouter.patch('/:mapId/systems/:systemId', async (req, res) => {
   const { mapId, systemId } = req.params;
@@ -3761,17 +3865,30 @@ async function publishOrphanDrop(mapId: string, label: string | null): Promise<v
   for (const systemId of sigSystems) publishToMap(mapId, { type: 'sig.changed', actor: null, systemId });
 }
 
+// Body (optional): `farSigs` says what happens to the signatures in other
+// systems that led here -- 'delete' (the cleanup sweeps; one whose hole may
+// still be open is only cleared, see mapTrash.ts) or 'clear' where they
+// lead (a delete by hand). Left alone without it. `alsoRemoving` lists the
+// other systems going in the same action, whose signatures go with them.
 mapsRouter.delete('/:mapId/systems/:systemId', async (req, res) => {
   const { mapId, systemId } = req.params;
   const access = await requireMapWrite(res, mapId, req);
   if (!access) return;
+  const body = (req.body ?? {}) as { farSigs?: unknown; alsoRemoving?: unknown };
+  const farMode = body.farSigs === 'delete' || body.farSigs === 'clear' ? body.farSigs : null;
+  const alsoGoing = Array.isArray(body.alsoRemoving)
+    ? body.alsoRemoving.filter((x): x is string => typeof x === 'string' && UUID_RE.test(x)) : [];
+  let farSigs: FarSig[] = [];
   // Keep a copy of the system and everything the delete takes with it, so
   // undo can put all of it back (services/mapTrash.ts).
   let removed: { name: string; alias: string | null; chainLabel: string | null }[] = [];
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    if (UUID_RE.test(systemId)) await trashSystem(client, mapId, systemId, req.session.userId ?? null);
+    if (UUID_RE.test(systemId)) {
+      farSigs = await trashSystem(client, mapId, systemId, req.session.userId ?? null,
+        farMode ? { mode: farMode, alsoGoing } : undefined) ?? [];
+    }
     ({ rows: removed } = await client.query<{ name: string; alias: string | null; chainLabel: string | null }>(
       `DELETE FROM map_systems WHERE id = $1 AND map_id = $2 RETURNING name, alias, chain_label AS "chainLabel"`, [systemId, mapId],
     ));
@@ -3798,6 +3915,16 @@ mapsRouter.delete('/:mapId/systems/:systemId', async (req, res) => {
       }
     }
     recordMapAudit(req, mapId, { action: 'system.remove', targetId: systemId, subject: systemLabel(removed[0]) });
+    // To everyone, the pilot who deleted it too: their signature pane may be
+    // showing one of these systems.
+    for (const id of new Set(farSigs.map((s) => s.systemId))) publishToMap(mapId, { type: 'sig.changed', actor: null, systemId: id });
+    for (const s of farSigs) {
+      inSystemLabel(mapId, s.systemId, s.sigId)
+        .then((subject) => recordMapAudit(req, mapId, s.deleted
+          ? { action: 'signature.remove', targetId: s.id, subject }
+          : { action: 'signature.update', targetId: s.id, subject, details: { fields: ['whLeadsTo'], values: { whLeadsTo: '' } } }))
+        .catch(console.error);
+    }
   }
   await touchMap(mapId);
   res.json({ ok: true });
@@ -3818,7 +3945,7 @@ mapsRouter.post('/:mapId/systems/:systemId/restore', async (req, res) => {
   // everyone's map, so only its contents changed.
   if (restored.systemId === systemId) publishToMap(mapId, { type: 'system.add', actor, system: restored.system });
   for (const connection of restored.connections) publishToMap(mapId, { type: 'connection.add', actor, connection });
-  publishToMap(mapId, { type: 'sig.changed', actor: null, systemId: restored.systemId });
+  for (const id of new Set([restored.systemId, ...restored.farSystems])) publishToMap(mapId, { type: 'sig.changed', actor: null, systemId: id });
   publishToMap(mapId, { type: 'anom.changed', actor: null, systemId: restored.systemId });
   publishToMap(mapId, { type: 'structure.changed', actor: null, systemId: restored.systemId });
   await touchMap(mapId);
@@ -3902,6 +4029,18 @@ mapsRouter.post('/:mapId/connections', async (req, res) => {
       : await systemEveIds(sourceId, targetId),
   );
   if (typeError) { res.status(400).json({ error: typeError }); return; }
+
+  // Both ends must be systems on THIS map. The foreign key only proves they
+  // exist somewhere, so a link to another map's system was accepted. Missing
+  // answers like the FK race below (409, the client retries).
+  const ends = await db.query(
+    `SELECT 1 FROM map_systems WHERE map_id = $1 AND id = ANY($2::uuid[])`,
+    [mapId, [...new Set([String(sourceId), String(targetId)])]],
+  ).catch(() => null);
+  if (!ends || (ends.rowCount ?? 0) !== new Set([String(sourceId), String(targetId)]).size) {
+    res.status(409).json({ error: 'Endpoint system missing — refresh and retry' });
+    return;
+  }
 
   let inserted = 0;
   try {
@@ -4100,157 +4239,13 @@ mapsRouter.post('/:mapId/geographic-layout', async (req, res) => {
     if (only && only.size < 2) { res.status(400).json({ error: 'systemIds needs two or more systems' }); return; }
     const sysRows = only ? sysQ.rows.map((r) => (only.has(r.id) ? r : { ...r, locked: true })) : sysQ.rows;
     if (sysRows.length < 2) { res.json({ ok: true, repositioned: 0 }); return; }
-    // The de-overlap below is O(n^2) per sweep on the server's only thread;
-    // same ceiling as untangle.
+    // The de-overlap is O(n^2) per sweep; same ceiling as untangle (it runs
+    // in a worker thread now, but still takes a core while it does).
     if (sysRows.length > MAX_UNTANGLE_SYSTEMS) {
       res.status(413).json({ error: 'too_large', max: MAX_UNTANGLE_SYSTEMS }); return;
     }
 
-    const PITCH  = 340;             // target gap between neighbouring systems
-    const BOX_W  = 270, BOX_H = 175; // nominal node footprint for de-overlap
-    const GAP    = 190;             // padding between packed region blobs
-    const MARGIN = 120;
-    type Pt = { id: string; x: number; y: number };
-
-    // Push apart any pair whose nominal boxes intersect, along the shallower
-    // axis. `fixed` ids never move (locked systems). O(n^2) per pass; n small.
-    const deOverlap = (nodes: Pt[], fixed?: Set<string>) => {
-      for (let iter = 0; iter < 400; iter++) {
-        let moved = false;
-        for (let a = 0; a < nodes.length; a++) {
-          for (let b = a + 1; b < nodes.length; b++) {
-            const dx = nodes[b].x - nodes[a].x;
-            const dy = nodes[b].y - nodes[a].y;
-            const ox = BOX_W - Math.abs(dx);
-            const oy = BOX_H - Math.abs(dy);
-            if (ox <= 0 || oy <= 0) continue;
-            const fa = fixed?.has(nodes[a].id) ?? false;
-            const fb = fixed?.has(nodes[b].id) ?? false;
-            if (fa && fb) continue;
-            const sa = fa ? 0 : (fb ? 1 : 0.5);
-            const sb = fb ? 0 : (fa ? 1 : 0.5);
-            if (ox < oy) {
-              const push = ox * (dx < 0 ? -1 : 1);
-              nodes[a].x -= push * sa; nodes[b].x += push * sb;
-            } else {
-              const push = oy * (dy < 0 ? -1 : 1);
-              nodes[a].y -= push * sa; nodes[b].y += push * sb;
-            }
-            moved = true;
-          }
-        }
-        if (!moved) break;
-      }
-    };
-
-    // Partition: anchored (resolved K-space with a real SDE position -> region
-    // layout), locked (user-pinned, never moved), floating (wormhole / unresolved
-    // -> placed by their connections).
-    const anchored = sysRows.filter((r) => !r.locked && r.eveId != null && r.eveId < 31000000 && r.px != null && r.py != null && r.regionId != null);
-    const anchoredIds = new Set(anchored.map((r) => r.id));
-    const lockedPos = new Map<string, Pt>();
-    for (const r of sysRows) if (r.locked && r.curX != null && r.curY != null) lockedPos.set(r.id, { id: r.id, x: r.curX, y: r.curY });
-
-    // Level 1 — lay out each region in its true local shape.
-    const byRegion = new Map<number, typeof anchored>();
-    for (const r of anchored) {
-      const g = byRegion.get(r.regionId!);
-      if (g) g.push(r); else byRegion.set(r.regionId!, [r]);
-    }
-    type Blob = { pos: Map<string, Pt>; w: number; h: number };
-    const blobs: Blob[] = [];
-    for (const members of byRegion.values()) {
-      if (members.length === 1) {
-        blobs.push({ pos: new Map([[members[0].id, { id: members[0].id, x: 0, y: 0 }]]), w: BOX_W, h: BOX_H });
-        continue;
-      }
-      const minX = Math.min(...members.map((m) => m.px!));
-      const maxY = Math.max(...members.map((m) => m.py!));
-      const nn: number[] = [];
-      for (let a = 0; a < members.length; a++) {
-        let best = Infinity;
-        for (let b = 0; b < members.length; b++) {
-          if (a === b) continue;
-          const d = Math.hypot(members[a].px! - members[b].px!, members[a].py! - members[b].py!);
-          if (d > 0 && d < best) best = d;
-        }
-        if (best < Infinity) nn.push(best);
-      }
-      nn.sort((a, b) => a - b);
-      const med = nn.length ? nn[Math.floor(nn.length / 2)] : 0;
-      const scale = med > 0 ? PITCH / med : PITCH;
-      const nodes: Pt[] = members.map((m, k) => ({
-        id: m.id,
-        x: (m.px! - minX) * scale + (k % 5) - 2,
-        y: (maxY - m.py!) * scale + (Math.floor(k / 5) % 5) - 2, // flip Y: SDE grows up, screen grows down
-      }));
-      deOverlap(nodes);
-      const nx = Math.min(...nodes.map((n) => n.x)), ny = Math.min(...nodes.map((n) => n.y));
-      const pos = new Map<string, Pt>();
-      for (const n of nodes) pos.set(n.id, { id: n.id, x: n.x - nx, y: n.y - ny });
-      const w = Math.max(...nodes.map((n) => n.x)) - nx + BOX_W;
-      const h = Math.max(...nodes.map((n) => n.y)) - ny + BOX_H;
-      blobs.push({ pos, w, h });
-    }
-
-    // Level 2 — shelf-pack the region blobs into a compact ~square.
-    blobs.sort((a, b) => b.h - a.h);
-    const targetW = Math.max(BOX_W, Math.sqrt(blobs.reduce((s, b) => s + b.w * b.h, 0)) * 1.4);
-    const placed = new Map<string, Pt>();
-    let cx = 0, cy = 0, rowH = 0;
-    for (const bl of blobs) {
-      if (cx > 0 && cx + bl.w > targetW) { cx = 0; cy += rowH + GAP; rowH = 0; }
-      for (const p of bl.pos.values()) placed.set(p.id, { id: p.id, x: p.x + cx + MARGIN, y: p.y + cy + MARGIN });
-      cx += bl.w + GAP; rowH = Math.max(rowH, bl.h);
-    }
-    // Tidying a selection: put the laid-out regions where the selection was
-    // (its top-left corner), not at the map's top left.
-    if (only && placed.size) {
-      const was = sysRows.filter((r) => placed.has(r.id) && r.curX != null && r.curY != null);
-      if (was.length) {
-        const dx = Math.min(...was.map((r) => r.curX!)) - Math.min(...[...placed.values()].map((p) => p.x));
-        const dy = Math.min(...was.map((r) => r.curY!)) - Math.min(...[...placed.values()].map((p) => p.y));
-        for (const p of placed.values()) { p.x += dx; p.y += dy; }
-      }
-    }
-    for (const p of lockedPos.values()) placed.set(p.id, p); // fixed reference points
-
-    // Floating — place wormhole / unresolved systems by their connections,
-    // repeating so multi-hop chains settle next to their entry point.
-    const neighbors = new Map<string, string[]>();
-    const addNb = (a: string, b: string) => { const l = neighbors.get(a); if (l) l.push(b); else neighbors.set(a, [b]); };
-    for (const c of connQ.rows) { addNb(c.sourceId, c.targetId); addNb(c.targetId, c.sourceId); }
-    const floating = sysRows.filter((r) => !r.locked && !anchoredIds.has(r.id));
-    for (let pass = 0; pass < 12; pass++) {
-      let progressed = false;
-      for (const f of floating) {
-        if (placed.has(f.id)) continue;
-        const known = (neighbors.get(f.id) ?? []).map((n) => placed.get(n)).filter((p): p is Pt => !!p);
-        if (!known.length) continue;
-        const mx = known.reduce((s, p) => s + p.x, 0) / known.length;
-        const my = known.reduce((s, p) => s + p.y, 0) / known.length;
-        placed.set(f.id, { id: f.id, x: mx + BOX_W, y: my + 40 });
-        progressed = true;
-      }
-      if (!progressed) break;
-    }
-    // Anything still unplaced (disconnected, or a map with no K-space anchors at
-    // all) drops into a grid below everything so it's never lost off-canvas.
-    const leftover = floating.filter((f) => !placed.has(f.id));
-    if (leftover.length) {
-      const ref = only ? [...placed.values()].filter((p) => only.has(p.id)) : [...placed.values()];
-      const baseY = (ref.length ? Math.max(...ref.map((p) => p.y)) : 0) + BOX_H + GAP;
-      const baseX = only && ref.length ? Math.min(...ref.map((p) => p.x)) : MARGIN;
-      const cols = Math.max(1, Math.ceil(Math.sqrt(leftover.length)));
-      leftover.forEach((f, k) => placed.set(f.id, { id: f.id, x: baseX + (k % cols) * BOX_W, y: baseY + Math.floor(k / cols) * BOX_H }));
-    }
-
-    // Final de-overlap over everything (locked stay fixed), then persist the
-    // non-locked systems we positioned.
-    const all = [...placed.values()];
-    deOverlap(all, new Set(lockedPos.keys()));
-    const movable = all.filter((p) => !lockedPos.has(p.id));
-    for (const p of movable) { p.x = Math.round(p.x); p.y = Math.round(p.y); }
+    const { placed, movable } = await runLayout(mapId, req.session.userId ?? null, { kind: 'geographic', systems: sysQ.rows, connections: connQ.rows, onlyIds: only ? [...only] : null });
     if (!movable.length) { res.json({ ok: true, repositioned: 0 }); return; }
 
     const values: string[] = [];
@@ -4277,6 +4272,8 @@ mapsRouter.post('/:mapId/geographic-layout', async (req, res) => {
     await optimizeConnectionHandles(mapId, placed, connQ.rows);
     res.json({ ok: true, repositioned: movable.length });
   } catch (err) {
+    if (err instanceof LayoutTimeoutError) { res.status(503).json({ error: 'layout_timeout' }); return; }
+    if (err instanceof LayoutBusyError) { res.status(429).json({ error: 'layout_busy' }); return; }
     log.error(`geographic-layout failed for map ${mapId}:`, err);
     res.status(500).json({ error: 'Layout failed' });
   }
@@ -4314,7 +4311,7 @@ mapsRouter.post('/:mapId/untangle-layout', async (req, res) => {
       res.status(413).json({ error: 'too_large', max: MAX_UNTANGLE_SYSTEMS });
       return;
     }
-    const { placed, movable } = untangleLayout(sysRows, connQ.rows);
+    const { placed, movable } = await runLayout(mapId, req.session.userId ?? null, { kind: 'untangle', systems: sysRows, connections: connQ.rows });
     if (!movable.length) { res.json({ ok: true, repositioned: 0 }); return; }
 
     const values: string[] = [];
@@ -4341,6 +4338,8 @@ mapsRouter.post('/:mapId/untangle-layout', async (req, res) => {
     await optimizeConnectionHandles(mapId, placed, connQ.rows);
     res.json({ ok: true, repositioned: movable.length });
   } catch (err) {
+    if (err instanceof LayoutTimeoutError) { res.status(503).json({ error: 'layout_timeout' }); return; }
+    if (err instanceof LayoutBusyError) { res.status(429).json({ error: 'layout_busy' }); return; }
     log.error(`untangle-layout failed for map ${mapId}:`, err);
     res.status(500).json({ error: 'Layout failed' });
   }
@@ -4365,9 +4364,23 @@ mapsRouter.patch('/:mapId/connections/:connectionId', async (req, res) => {
     eolAt: 'eol_at', lifetimeExpiresAt: 'lifetime_expires_at', broken: 'broken', brokenAt: 'broken_at',
     flagIcon: 'flag_icon', flagNote: 'flag_note', flagBlink: 'flag_blink', flagColor: 'flag_color',
     sourceSignatureId: 'source_signature_id', targetSignatureId: 'target_signature_id',
+    rollPlan: 'roll_plan',
   };
 
   const updates: Record<string, unknown> = { ...(req.body as Record<string, unknown>) };
+
+  // The shared roll plan: rebuilt field by field and capped (services/rollPlan.ts).
+  // Each save carries the next save count; it only lands on the plan it was
+  // made from, so two rollers tapping at once can't wipe out each other's pass.
+  let planRev: number | null = null;
+  if ('rollPlan' in updates) {
+    try { updates.rollPlan = sanitizeRollPlan(updates.rollPlan); }
+    catch (err) { res.status(400).json({ error: (err as Error).message }); return; }
+    if (updates.rollPlan) {
+      planRev = (updates.rollPlan as { rev: number }).rev;
+      if (planRev < 1) { res.status(400).json({ error: 'rollPlan needs a rev' }); return; }
+    }
+  }
 
   // Jump type: the same SDE rules the create route applies. Without this an edge
   // that couldn't be created as a gate could still be switched to one afterwards.
@@ -4383,6 +4396,19 @@ mapsRouter.patch('/:mapId/connections/:connectionId', async (req, res) => {
       const err = await connectionTypeError(next, ep);
       if (err) { res.status(400).json({ error: err }); return; }
     }
+  }
+
+  // A backing signature must be one on this map: any id was taken, so a link
+  // could point at (and the route overlay read) another map's signature.
+  for (const key of ['sourceSignatureId', 'targetSignatureId'] as const) {
+    if (!(key in updates) || updates[key] == null) continue;
+    const sigId = updates[key];
+    const ok = typeof sigId === 'string' && ((await db.query(
+      `SELECT 1 FROM map_signatures sg JOIN map_systems ms ON ms.id = sg.system_id
+        WHERE sg.id = $1::uuid AND ms.map_id = $2`,
+      [sigId, mapId],
+    ).catch(() => null))?.rowCount ?? 0) > 0;
+    if (!ok) { res.status(400).json({ error: `invalid ${key}` }); return; }
   }
 
   // Validate the two time-bucket fields. The whitelist below trusts values
@@ -4517,11 +4543,23 @@ mapsRouter.patch('/:mapId/connections/:connectionId', async (req, res) => {
 
   if (!sets.length) { res.status(400).json({ error: 'Nothing to update' }); return; }
 
+  const revCheck = planRev != null ? ` AND COALESCE((roll_plan->>'rev')::int, 0) = $${vals.length + 3}` : '';
   const { rows: updatedConn } = await db.query<{ sourceId: string; targetId: string }>(
-    `UPDATE map_connections SET ${sets.join(', ')} WHERE id = $${vals.length + 1} AND map_id = $${vals.length + 2}
+    `UPDATE map_connections SET ${sets.join(', ')} WHERE id = $${vals.length + 1} AND map_id = $${vals.length + 2}${revCheck}
      RETURNING source_id AS "sourceId", target_id AS "targetId"`,
-    [...vals, connectionId, mapId],
+    [...vals, connectionId, mapId, ...(planRev != null ? [planRev - 1] : [])],
   );
+  if (planRev != null && !updatedConn.length) {
+    // Someone saved the plan first: nothing was written. Send back what is
+    // there now so the client can show it.
+    const { rows: [current] } = await db.query(
+      `SELECT roll_plan AS "rollPlan", COALESCE(mass_used, 0)::float8 AS "massUsed", mass_status AS "massStatus", broken
+         FROM map_connections WHERE id = $1 AND map_id = $2`, [connectionId, mapId]);
+    if (current) {
+      res.status(409).json({ error: 'rollPlan changed', current });
+      return;
+    }
+  }
   await touchMap(mapId);
   publishToMap(mapId, { type: 'connection.update', actor: req.get('x-client-id') ?? null, id: connectionId, updates });
   // What the caller asked to change — not the fields derived from it above, and
@@ -4675,6 +4713,18 @@ mapsRouter.post('/:mapId/connections/:connectionId/jumps', async (req, res) => {
   });
   publishToMap(mapId, { type: 'jump.logged', actor: req.get('x-client-id') ?? null, connectionId, jump });
   res.status(201).json(jump);
+});
+
+// A tracked pilot crossed a link that isn't a wormhole (a gate, a jump
+// bridge): nothing for the jump log, but the link is in use, which keeps it
+// from expiring (services/gateExpiry.ts).
+mapsRouter.post('/:mapId/connections/:connectionId/used', async (req, res) => {
+  const { mapId, connectionId } = req.params;
+  const access = await requireMapContentWrite(res, mapId, req);
+  if (!access) return;
+  if (!(await verifyConnectionInMap(res, connectionId, mapId))) return;
+  await db.query(`UPDATE map_connections SET last_used_at = NOW() WHERE id = $1 AND map_id = $2`, [connectionId, mapId]);
+  res.json({ ok: true });
 });
 
 // PATCH one logged crossing — currently just the hot/cold flag, set by a viewer
@@ -4895,6 +4945,25 @@ mapsRouter.patch('/:mapId/systems/:systemId/signatures/:sigId', async (req, res)
 // An overwrite paste's full scan of a system: removes the sigs that aren't in
 // it from the same system on the maps that sync with this one (this map's own
 // are removed by the client, after its grace period). Body: { sigIds }.
+// A paste that still lists these signatures: they're still there, so their
+// "not seen for N days" clock (sigAgeSweep) starts again. Only the clock moves.
+mapsRouter.post('/:mapId/systems/:systemId/signatures/seen', async (req, res) => {
+  const { mapId, systemId } = req.params;
+  const access = await requireMapContentWrite(res, mapId, req);
+  if (!access) return;
+  if (!(await verifySystemInMap(res, systemId, mapId))) return;
+  const raw = (req.body as { sigIds?: unknown }).sigIds;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 500 || !raw.every((s) => typeof s === 'string' && s.length <= 16)) {
+    res.status(400).json({ error: 'sigIds must be a non-empty list of scan ids' });
+    return;
+  }
+  const { rowCount } = await db.query(
+    `UPDATE map_signatures SET updated_at = NOW()
+      WHERE system_id = $1 AND sig_id <> '' AND UPPER(sig_id) = ANY($2::text[])`,
+    [systemId, (raw as string[]).map((s) => s.toUpperCase())]);
+  res.json({ seen: rowCount ?? 0 });
+});
+
 mapsRouter.post('/:mapId/systems/:systemId/signatures/scan', async (req, res) => {
   const { mapId, systemId } = req.params;
   const access = await requireMapContentWrite(res, mapId, req);
@@ -5138,40 +5207,45 @@ async function requireShareAdmin(res: Response, mapId: string, req: Request): Pr
 // The map's administrators: its owner for a personal map, the corp admins for a
 // corp map, the alliance admins for an alliance map. Shared with sharing and the
 // audit log, which both answer to the same people.
+/** Who may share or delete a map, mint its public link and read its audit
+ *  log: the owner of a personal map, an admin OF THAT CORP for a corp map, an
+ *  alliance admin OF THAT ALLIANCE for an alliance map; never someone it was
+ *  shared with. (CORP_MAP_SHARED / ALLIANCE_MAP_SHARED let other orgs SEE
+ *  each other's maps, not run them.) */
+function canManageMap(access: MapMeta, req: Request): boolean {
+  return manageRefusal(access, req, 'manage') === null;
+}
+
+/** Why the caller can't manage this map (see canManageMap), or null if they can. */
+function manageRefusal(access: MapMeta, req: Request, verb: string): string | null {
+  if (access.accessKind === 'shared') return `Only the map's own owner or admins can ${verb} this map`;
+  const role = req.session.role ?? 'readonly';
+  const isCorpMap = access.corpId !== null
+    && ((config.corpMode && config.corpIds.includes(access.corpId)) || config.allianceMode);
+  const isAllianceMap = config.allianceMode
+    && access.allianceId !== null
+    && config.allianceIds.includes(access.allianceId);
+  if (isAllianceMap) {
+    return isAllianceAdmin(role) && access.allianceId === (req.session.userAllianceId ?? null)
+      ? null : `Only an admin of this alliance can ${verb} an alliance map`;
+  }
+  if (isCorpMap) {
+    return isAdmin(role) && access.corpId === (req.session.userCorpId ?? null)
+      ? null : `Only an admin of this corp can ${verb} a corp map`;
+  }
+  // Ownership is decided ONCE, in getMapAccess, which treats every character
+  // on an account as the owner of that account's maps.
+  return access.accessKind === 'owner' ? null : `Only the owner can ${verb} this map`;
+}
+
 async function requireMapAdmin(
   res: Response, mapId: string, req: Request, purpose: 'share' | 'audit',
 ): Promise<MapMeta | null> {
   const access = await getMapAccess(mapId, req);
   if (!access) { res.status(404).json({ error: 'Map not found' }); return null; }
   const verb = purpose === 'share' ? 'share' : 'view the audit log of';
-
-  const role = req.session.role ?? 'readonly';
-  const userId = req.session.userId!;
-  const isCorpMap = access.corpId !== null
-    && ((config.corpMode && config.corpIds.includes(access.corpId)) || config.allianceMode);
-  const isAllianceMap = config.allianceMode
-    && access.allianceId !== null
-    && config.allianceIds.includes(access.allianceId);
-
-  if (isAllianceMap) {
-    if (!isAllianceAdmin(role)) {
-      res.status(403).json({ error: `Only an alliance admin can ${verb} an alliance map` });
-      return null;
-    }
-  } else if (isCorpMap) {
-    if (!isAdmin(role)) {
-      res.status(403).json({ error: `Only an admin can ${verb} a corp map` });
-      return null;
-    }
-  } else if (access.accessKind !== 'owner') {
-    // Ownership is decided ONCE, in getMapAccess, which treats every character
-    // on an account as the owner of that account's maps. Re-deriving it here by
-    // comparing the map's CREATING character against the session lost that:
-    // a map made by one of your characters could not be shared while logged in
-    // as another, even though you could edit and see it perfectly well.
-    res.status(403).json({ error: `Only the owner can ${verb} this map` });
-    return null;
-  }
+  const refusal = manageRefusal(access, req, verb);
+  if (refusal) { res.status(403).json({ error: refusal }); return null; }
   return access;
 }
 
@@ -5617,6 +5691,13 @@ mapsRouter.delete('/:mapId/shares/:shareId', async (req, res) => {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+// At most once every 5s per map: every edit calls this, and an UPDATE of the
+// one maps row made every write to a busy map queue behind the others on its
+// row lock. The times are used in days (idle-map sweep) and for ordering.
 async function touchMap(mapId: string) {
-  await db.query(`UPDATE maps SET updated_at = NOW(), last_active_at = NOW() WHERE id = $1`, [mapId]);
+  await db.query(
+    `UPDATE maps SET updated_at = NOW(), last_active_at = NOW()
+      WHERE id = $1 AND (updated_at IS NULL OR updated_at < NOW() - interval '5 seconds')`,
+    [mapId],
+  );
 }

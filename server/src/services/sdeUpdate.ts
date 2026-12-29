@@ -5,6 +5,7 @@ import { config } from '../config.js';
 import { loadRouteGraph } from './routeGraph.js';
 import { resetA0Cache, resetShatteredCache } from '../routes/systems.js';
 import { resetWormholeCache } from '../routes/wormholes.js';
+import { resetShipMassCache } from './shipMass.js';
 import { resetRegionBordersCache } from '../routes/systems.js';
 import { createLogger } from '../utils/logger.js';
 
@@ -58,11 +59,11 @@ let latestCache: { build: string | null; at: number } | null = null;
 
 async function fetchRemoteBuild(): Promise<string | null> {
   try {
-    const res = await fetch(SDE_URL, { method: 'HEAD', redirect: 'manual' });
+    const res = await fetch(SDE_URL, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(30_000) });
     const build = parseBuild(res.headers.get('location') ?? '');
     if (build) return build;
     // URL shape changed — fall back to a stable content identifier.
-    const head = await fetch(SDE_URL, { method: 'HEAD' });
+    const head = await fetch(SDE_URL, { method: 'HEAD', signal: AbortSignal.timeout(30_000) });
     return head.headers.get('etag') ?? head.headers.get('last-modified');
   } catch (err) {
     log.warn(`could not determine latest SDE build: ${(err as Error).message}`);
@@ -143,6 +144,9 @@ export async function checkSde(): Promise<void> {
       log.error(`importer exited with code ${code}`);
       return;
     }
+    // The importer can back-fill ship names on an unchanged build, so the
+    // fit-reading table is reloaded after every run (it is cheap to rebuild).
+    resetShipMassCache();
     const after = await storedVersion();
     if (after && after !== before) {
       log.info(`SDE updated ${before ?? 'unknown'} -> ${after}; reloading caches`);

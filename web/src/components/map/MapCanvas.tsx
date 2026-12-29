@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { loadStars } from '../../utils/starPositions';
 import { inSpaceView } from '../../utils/spaceView';
 import { routeTo } from '../../utils/routePlannerTarget';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,9 @@ import { useMapStore, getPlacementCell } from '../../store/mapStore';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountLocations } from '../../hooks/useAccountLocations';
 import { useWatchlistAlerts } from '../../hooks/useWatchlistAlerts';
-import { useWatchlist } from '../../hooks/useWatchlist';
+import { v4 as uuid } from 'uuid';
+import { useWatchlist, MAX_WATCH } from '../../hooks/useWatchlist';
+import { watchSystems, unwatchSystems, watchEntryFor, watchGroups } from '../../utils/watchSystems';
 import { useExitAlerts } from '../../hooks/useExitAlerts';
 import { useMapSignatureIndex } from '../../hooks/useMapSignatureIndex';
 import { useUndivedWormholeIndex } from '../../hooks/useUndivedWormholeIndex';
@@ -49,6 +52,8 @@ import {
   PushPinIcon,
   NavigationArrowIcon,
   MapTrifoldIcon,
+  BinocularsIcon,
+  FolderSimpleIcon,
 } from '../../icons';
 import { PREDEFINED_LABELS } from '../../data/labels';
 
@@ -67,6 +72,8 @@ type AdjacentSystem = {
 };
 import { CustomLabelDialog } from '../ui/CustomLabelDialog';
 import { PromptModal } from '../ui/PromptModal';
+import { FolderAddModal } from '../ui/FolderAddModal';
+import { useUsefulFolders } from '../../hooks/useUsefulFolders';
 import type { MapSystem, SystemIntel, SystemClass } from '../../types';
 import { isDefiniteWormholeHop, isKnownStargateAdjacent, prefetchStargateNeighbors } from '../../utils/stargateAdjacency';
 import { isProtectedGate } from '../../utils/gateProtection';
@@ -121,6 +128,8 @@ import { ROUTE_LINKS_KEY } from '../../utils/linkRouting';
 import { useSeason } from '../../utils/seasonal';
 import { Snowfall } from './Snowfall';
 import { Bats } from './Bats';
+import { AdBanner } from './AdBanner';
+import { useAds } from '../../hooks/useAds';
 
 // Shared empties for the heatmap / sightings contexts: a fresh Map each render
 // would change the context value and re-render every system node.
@@ -227,9 +236,31 @@ export function MapCanvas() {
   useExitAlerts();
   const systems              = useMapStore((s) => s.map.systems);
   const spaceView            = useMapStore((s) => s.spaceView);
+
+  // Where this map's K-space systems lie on the star map, so the next gate
+  // jump (or Add connected) from one is placed on the side it really lies,
+  // even straight after a reload. Each system is asked for once a session.
+  const kspaceIdsKey = useMemo(
+    () => systems.filter((s) => s.eveSystemId != null && KSPACE_CLASSES.has(s.systemClass)).map((s) => s.eveSystemId).join(','),
+    [systems],
+  );
+  useEffect(() => {
+    if (!kspaceIdsKey) return;
+    void loadStars(kspaceIdsKey.split(',').map(Number), (url) => api<Record<string, { x: number; y: number }>>(url));
+  }, [kspaceIdsKey]);
   // Systems your own watchlist names (entries that match by name only), which
   // the cleanup actions leave alone.
-  const [watchEntries]       = useWatchlist();
+  const [watchEntries, setWatchEntries] = useWatchlist();
+  /** Systems waiting on the name of a new watchlist group. */
+  const [newWatchGroupFor, setNewWatchGroupFor] = useState<string[] | null>(null);
+  // Useful Systems folders: systems waiting to go in one (null folder = a new one).
+  const [usefulFolders] = useUsefulFolders();
+  const [folderAdd, setFolderAdd] = useState<{ systems: Array<{ id: number; name: string }>; folderId: string | null } | null>(null);
+  const addToWatchlist = (names: string[], group: string | undefined) => {
+    const r = watchSystems(watchEntries, names, group, MAX_WATCH, uuid);
+    setWatchEntries(r.items);
+    if (r.full) toast.error(t('watchlist.max', { count: MAX_WATCH }));
+  };
   const watchedNames = useMemo(() => new Set(watchEntries
     .filter((e) => e.match.by === 'system' && !e.criteria?.length)
     .map((e) => (e.match as { query: string }).query.trim().toUpperCase())
@@ -289,6 +320,7 @@ export function MapCanvas() {
   const lockSystem           = useMapStore((s) => s.lockSystem);
   const updateSystem         = useMapStore((s) => s.updateSystem);
   const removeSystem         = useMapStore((s) => s.removeSystem);
+  const removeSystems        = useMapStore((s) => s.removeSystems);
   const removeConnection     = useMapStore((s) => s.removeConnection);
   const updateConnection     = useMapStore((s) => s.updateConnection);
   const selectConnection     = useMapStore((s) => s.selectConnection);
@@ -347,6 +379,11 @@ export function MapCanvas() {
   const [markSightings] = useUserSetting<boolean>(HIGHLIGHT_KEY, true);
   // Share-link viewers have no session, so nothing to fetch.
   const shareView = useShareMode().isShareMode;
+  // Corp adverts, bottom right (AdBanner). Public installs that opted in only;
+  // never on a shared read-only link.
+  const adsInfo = useAds(!shareView);
+  // Whatever else sits in the bottom-right corner moves up above the banner.
+  const adLift = adsInfo ? 72 : 0;
   const watchedIds = shareView || markSightings === false ? [] : sanitiseWatched(watchedRaw).map((p) => p.id);
   const heatPilotId = heatMetric === 'pilot' && heatPilot && !shareView ? heatPilot.id : null;
   const pilotRows = usePilotSightings(heatPilotId != null ? [...watchedIds, heatPilotId] : watchedIds, pilotMapFilter);
@@ -676,7 +713,7 @@ export function MapCanvas() {
 
         // A stray Delete or Backspace is easy to hit, so ask first unless the
         // user has said not to.
-        if (!confirmKeyDelete) { ids.forEach((id) => removeSystem(id)); return; }
+        if (!confirmKeyDelete) { removeSystems(ids); return; }
         const only = ids.length === 1 ? systems.find((s) => s.id === ids[0]) : undefined;
         setKeyDeleteConfirm({ ids, name: only ? systemDisplayName(only) : null });
         return;
@@ -712,7 +749,7 @@ export function MapCanvas() {
       window.removeEventListener('keyup',   onKeyUp);
       window.removeEventListener('blur',    onBlur);
     };
-  }, [nodes, selectedSystemId, systems, removeSystem, undo, setNodes, canEdit, centerOnSystem, confirmKeyDelete, keyDeleteConfirm]);
+  }, [nodes, selectedSystemId, systems, undo, setNodes, canEdit, centerOnSystem, confirmKeyDelete, keyDeleteConfirm, removeSystems]);
 
   const onSelectionChange = useCallback(({ nodes: sel }: { nodes: Node[] }) => {
     if (shiftHeld.current && sel.length > 0) pendingSelection.current = sel.map((n) => n.id);
@@ -1021,6 +1058,16 @@ export function MapCanvas() {
   // objects (which would re-render every ConnectionEdge). `highlighted` here
   // reflects only the route-chain highlight; the transient hover highlight is
   // layered on below, touching just the edges under the cursor.
+  // Systems faded out by the J/K-space view, as a string: the edges below
+  // depend on this, not on the systems themselves, so a system change that
+  // doesn't touch the view (a move, a rename, an activity bump) no longer
+  // rebuilds every link on the map.
+  const outOfViewKey = useMemo(
+    () => (spaceView === 'all' ? ''
+      : systems.filter((s) => !inSpaceView(s.systemClass, spaceView)).map((s) => s.id).sort().join(',')),
+    [systems, spaceView],
+  );
+
   const baseEdges = useMemo(
     () => {
       // Group connections by unordered system pair so multiples between the
@@ -1036,8 +1083,7 @@ export function MapCanvas() {
       // While a saved chain is hovered, dim every edge that isn't on its route.
       const routeConns = routeHighlight ? new Set(routeHighlight.connectionIds) : null;
       // J-space / K-space view: a link fades when both its ends do.
-      const outOfView = spaceView === 'all' ? null
-        : new Set(systems.filter((s) => !inSpaceView(s.systemClass, spaceView)).map((s) => s.id));
+      const outOfView = spaceView === 'all' ? null : new Set(outOfViewKey ? outOfViewKey.split(',') : []);
       return connections.map((c) => {
         const ov = dragHandles.get(c.id);
         const key = c.sourceId < c.targetId ? `${c.sourceId}|${c.targetId}` : `${c.targetId}|${c.sourceId}`;
@@ -1063,7 +1109,7 @@ export function MapCanvas() {
         };
       });
     },
-    [connections, systemNames, whSigsBySystem, linkSigIds, selectedConnectionId, edgeStyle, connectionThickness, dragHandles, routeHighlight, spaceView, systems],
+    [connections, systemNames, whSigsBySystem, linkSigIds, selectedConnectionId, edgeStyle, connectionThickness, dragHandles, routeHighlight, spaceView, outOfViewKey],
   );
 
   // Layer the hover highlight on top of the base edges. Only edges touching the
@@ -1711,7 +1757,8 @@ export function MapCanvas() {
               method: 'POST', body: JSON.stringify({ systemIds: selectedNodes.map((n) => n.id) }),
             })
               .then((r) => toast.success(t('mapSidebar.tidyLayoutDone', { n: r.repositioned })))
-              .catch(() => toast.error(t('mapSidebar.tidyLayoutFailed')));
+              .catch((err) => toast.error(err instanceof ApiError && err.code === 'layout_busy'
+                ? t('mapSidebar.layoutBusy') : t('mapSidebar.tidyLayoutFailed')));
           },
         },
       ] : [];
@@ -1870,6 +1917,49 @@ export function MapCanvas() {
         },
       ];
 
+      // Watchlist: put the system (or the selection) in a group of the pilot's
+      // own watchlist, or take it off. One already there moves.
+      const watchNames = [...new Set((multiSelected ? selectedNodes.map((n) => n.id) : [contextMenu.nodeId!])
+        .map((id) => systems.find((s) => s.id === id))
+        .filter((s) => s?.eveSystemId != null)
+        .map((s) => s!.name))];
+      const watched = watchNames.map((n) => watchEntryFor(watchEntries, n));
+      const inGroup = (g: string | undefined) => watched.every((e) => !!e && e.group === g);
+      const watchItem = watchNames.length > 0 ? [{
+        label: t('watchlist.add'),
+        icon:  <BinocularsIcon size={16} weight="regular" color="#f5a623" />,
+        submenu: [
+          { label: t('watchlist.noGroup'), checked: inGroup(undefined), action: () => addToWatchlist(watchNames, undefined) },
+          ...watchGroups(watchEntries).map((g) => ({
+            label: g, checked: inGroup(g), action: () => addToWatchlist(watchNames, g),
+          })),
+          { label: `${t('watchlist.newGroup')}…`, checked: false, action: () => setNewWatchGroupFor(watchNames) },
+          ...(watched.some(Boolean) ? [
+            { separator: true as const },
+            { label: t('watchlist.remove'), checked: false, action: () => setWatchEntries(unwatchSystems(watchEntries, watchNames)) },
+          ] : []),
+        ],
+      }] : [];
+
+      // Useful Systems folders: the pilot's own lists of systems, each with a
+      // label. Picking one asks for the label (one system) before adding.
+      const folderSystems = [...new Map((multiSelected ? selectedNodes.map((n) => n.id) : [contextMenu.nodeId!])
+        .map((id) => systems.find((s) => s.id === id))
+        .filter((s) => s?.eveSystemId != null)
+        .map((s) => [s!.eveSystemId as number, { id: s!.eveSystemId as number, name: s!.name }])).values()];
+      const folderItem = folderSystems.length > 0 ? [{
+        label: t('useful.addToFolder'),
+        icon:  <FolderSimpleIcon size={16} weight="regular" color="#f5a623" />,
+        submenu: [
+          ...usefulFolders.map((f) => ({
+            label: f.name,
+            checked: folderSystems.every((x) => f.systems.some((s) => s.id === x.id)),
+            action: () => setFolderAdd({ systems: folderSystems, folderId: f.id }),
+          })),
+          { label: `${t('useful.newFolder')}…`, checked: false, action: () => setFolderAdd({ systems: folderSystems, folderId: null }) },
+        ],
+      }] : [];
+
       // Tag: a single A-Z / 0-9 badge before the system name. The flyout is a
       // grid of characters plus a clear cell; picking one persists through the
       // same updateSystem path and closes the menu. Single-select only.
@@ -2021,9 +2111,9 @@ export function MapCanvas() {
         icon: <XIcon size={16} weight="regular" color="#e25a5a" />,
         action: () => {
           if (multiSelected) {
-            selectedNodes
+            removeSystems(selectedNodes
               .filter((n) => !systems.find((s) => s.id === n.id)?.locked)
-              .forEach((n) => removeSystem(n.id));
+              .map((n) => n.id));
           } else {
             removeSystem(contextMenu.nodeId!);
           }
@@ -2038,7 +2128,7 @@ export function MapCanvas() {
         // Linking it to others
         [...connectItem, ...addConnectedItem, ...adjacentItem],
         // Naming and marking it
-        [...aliasItem, ...chainItem, ...tagItem, ...intelItem, ...labelItem],
+        [...aliasItem, ...chainItem, ...tagItem, ...intelItem, ...labelItem, ...watchItem, ...folderItem],
         // Taking it elsewhere
         [...copyNameItem, ...copySystemsItem],
         // Travel
@@ -2163,7 +2253,7 @@ export function MapCanvas() {
         icon: <LinkBreakIcon size={15} weight="regular" color="#e25a5a" />,
         action: () => {
           if (orphanIds.length === 0) return;
-          if (shouldSkipConfirm()) orphanIds.forEach((id) => removeSystem(id));
+          if (shouldSkipConfirm()) removeSystems(orphanIds, 'delete');
           else setOrphanConfirm({ ids: orphanIds });
         },
         disabled: orphanIds.length === 0,
@@ -2180,7 +2270,7 @@ export function MapCanvas() {
           // Honours the same "don't ask again" preference as the orphan sweep —
           // the shared confirm offers that checkbox, so ignoring it here would
           // be a promise the dialog doesn't keep.
-          if (shouldSkipConfirm()) strandedIds.forEach((id) => removeSystem(id));
+          if (shouldSkipConfirm()) removeSystems(strandedIds, 'delete');
           else setStrandedConfirm({ ids: strandedIds, home: systemDisplayName(homeSystem) });
         },
         disabled: strandedIds.length === 0,
@@ -2191,7 +2281,7 @@ export function MapCanvas() {
   return (
     <HeatmapContext.Provider value={heatmapState}>
     <PilotSightContext.Provider value={pilotSights}>
-    <div className="map-canvas" ref={wrapperRef} style={{ background: bgColor }}>
+    <div className="map-canvas" data-tour="map" ref={wrapperRef} style={{ background: bgColor }}>
       {linkEndDrag && (
         <svg className="link-end-drag" aria-hidden="true">
           <line x1={linkEndDrag.x1} y1={linkEndDrag.y1} x2={linkEndDrag.x2} y2={linkEndDrag.y2} />
@@ -2269,7 +2359,10 @@ export function MapCanvas() {
           offset={gridDots ? SNAP_DOT_SIZE / 2 : undefined}
           color={gridColor}
         />}
-        <Controls position={controlsPosition}>
+        <Controls
+          position={controlsPosition}
+          style={adLift && controlsPosition === 'bottom-right' ? { marginBottom: 15 + adLift } : undefined}
+        >
           <ControlButton
             onClick={centerOnMe}
             disabled={!currentSystemId}
@@ -2319,10 +2412,13 @@ export function MapCanvas() {
               ...(minimapDodgesSidebar
                 ? { right: mapOptionsOpen ? 228 : 8, transition: 'right 0.2s ease' }
                 : {}),
+              ...(adLift && minimapPosition === 'bottom-right' ? { marginBottom: 15 + adLift } : {}),
             }}
           />
         )}
       </ReactFlow>
+
+      {adsInfo && !adsInfo.hidden && <AdBanner info={adsInfo} right={mapOptionsOpen ? 228 : 8} />}
 
       {showCanvasHint && <div className="map-canvas__hint">{t('ctxMenu.canvasHint')}</div>}
 
@@ -2430,6 +2526,24 @@ export function MapCanvas() {
         );
       })()}
 
+      {folderAdd && (
+        <FolderAddModal
+          systems={folderAdd.systems}
+          folderId={folderAdd.folderId}
+          onClose={() => setFolderAdd(null)}
+        />
+      )}
+
+      {newWatchGroupFor && (
+        <PromptModal
+          title={t('watchlist.newGroup')}
+          placeholder={t('watchlist.groupNamePlaceholder')}
+          confirmLabel={t('watchlist.add')}
+          onConfirm={(name) => { addToWatchlist(newWatchGroupFor, name); setNewWatchGroupFor(null); }}
+          onCancel={() => setNewWatchGroupFor(null)}
+        />
+      )}
+
       {aliasDialogFor && (() => {
         const sys = systems.find((s) => s.id === aliasDialogFor);
         if (!sys) return null;
@@ -2454,7 +2568,7 @@ export function MapCanvas() {
           })}
           items={namesOf(strandedConfirm.ids)}
           onConfirm={() => {
-            strandedConfirm.ids.forEach((id) => removeSystem(id));
+            removeSystems(strandedConfirm.ids, 'delete');
             setStrandedConfirm(null);
           }}
           onCancel={() => setStrandedConfirm(null)}
@@ -2473,7 +2587,7 @@ export function MapCanvas() {
             ? t('ctxMenu.keyDeleteConfirmOne', { name: keyDeleteConfirm.name })
             : t('ctxMenu.keyDeleteConfirmMany', { count: keyDeleteConfirm.ids.length })}
           onConfirm={() => {
-            keyDeleteConfirm.ids.forEach((id) => removeSystem(id));
+            removeSystems(keyDeleteConfirm.ids);
             setKeyDeleteConfirm(null);
           }}
           onCancel={() => setKeyDeleteConfirm(null)}
@@ -2485,7 +2599,7 @@ export function MapCanvas() {
           message={t('ctxMenu.removeOrphansConfirm', { count: orphanConfirm.ids.length })}
           items={namesOf(orphanConfirm.ids)}
           onConfirm={() => {
-            orphanConfirm.ids.forEach((id) => removeSystem(id));
+            removeSystems(orphanConfirm.ids, 'delete');
             setOrphanConfirm(null);
           }}
           onCancel={() => setOrphanConfirm(null)}

@@ -641,6 +641,20 @@
   padding: var(--sp-10);
 }
 
+.chain-exits-menu__tabs { display: flex; gap: var(--sp-4); border-bottom: 1px solid var(--border); }
+.chain-exits-menu__tab {
+  flex: 1;
+  padding: var(--sp-4) var(--sp-6);
+  font: inherit;
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--text-subtle);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.chain-exits-menu__tab--on { color: var(--text-bright); border-bottom-color: var(--accent); }
+
 .chain-exits-menu__chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chain-exits-menu__chip {
   font-size: calc(11px * var(--font-scale, 1));
@@ -2390,6 +2404,10 @@ button.chain-exits-menu__exit:hover { background: var(--surface-hover); }
 .sig-type-opt { display: inline-flex; align-items: center; gap: var(--sp-4); }
 .sig-type-select:not(.sig-type-select--icons) .sig-type-opt > .sig-type-icon { display: none; }
 .sig-type-select--icons .sig-type-opt__text { display: none; }
+/* The trigger's value box is a line tall (20px); an inline-flex icon sat on
+   that line's baseline, high in the box. Fill the box and centre the icon,
+   keeping the height so rows don't change. */
+.sig-type-select--icons .sig-type-opt { display: flex; align-items: center; min-height: 20px; }
 /* Icon + caret only, so the trigger shrinks to fit instead of filling the cell. */
 .sig-type-select--icons { width: auto; }
 .sig-type-select--icons > button { gap: var(--sp-2); padding: var(--sp-4) var(--sp-3); }
@@ -2552,6 +2570,21 @@ select.sig-toolbar-btn option {
 }
 .sig-td--bookmark .sig-chain-btn--reserve {
   color: var(--warning-gold);
+}
+/* Double-click a reserved number: it's edited in place, in the cell's own
+   space and the button's type. */
+.sig-td--bookmark .sig-chain-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 2px;
+  border: 1px solid var(--accent, currentColor);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 /* Age / Updated. Left-aligned so the values sit directly under their headings.

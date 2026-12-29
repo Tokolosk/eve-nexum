@@ -158,6 +158,7 @@ authRouter.get('/wallet-reader', async (req, res) => {
 // anyone else) by accident, and a stolen admin session can't attach a wallet.
 async function completeWalletReaderAuth(code: string, res: Response): Promise<void> {
   const tokenRes = await fetch(EVE_TOKEN_URL, {
+    signal: AbortSignal.timeout(15_000),
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -250,6 +251,7 @@ authRouter.get('/callback', async (req, res) => {
   try {
     // Exchange code for tokens
     const tokenRes = await fetch(EVE_TOKEN_URL, {
+    signal: AbortSignal.timeout(15_000),
       method: 'POST',
       headers: {
         'Content-Type':  'application/x-www-form-urlencoded',
@@ -361,7 +363,7 @@ authRouter.get('/callback', async (req, res) => {
       [characterId],
     );
     const invitedRole = invite[0]?.role ?? null;
-    const defaultRole = !config.restrictedMode ? 'admin'
+    const defaultRole = !config.restrictedMode ? (isAdminChar ? 'admin' : config.openLoginRole)
       : isAdminChar ? bootstrapRole
       : (invitedRole ?? config.defaultUserRole);
 
@@ -380,8 +382,9 @@ authRouter.get('/callback', async (req, res) => {
          role             = CASE
            -- ADMIN_CHAR_ID is always pinned to the deployment's top tier
            WHEN $7::int IS NOT NULL AND users.character_id = $7::int THEN $11
-           -- Solo mode: everyone is admin (roles are meaningless without scope)
-           WHEN $9::bool THEN 'admin'
+           -- Open install: everyone gets OPEN_LOGIN_ROLE ('admin' unless the
+           -- deployment chose 'full'; ADMIN_CHAR_ID is handled above)
+           WHEN $9::bool THEN $13
            ELSE users.role
          END,
          updated_at       = NOW()
@@ -393,7 +396,7 @@ authRouter.get('/callback', async (req, res) => {
        RETURNING id, role, blocked, (xmax = 0) AS inserted`,
       [characterId, jwtPayload.name, encryptToken(tokens.access_token), encryptToken(tokens.refresh_token), expiresAt,
        defaultRole, config.adminCharId, userCorpId, !config.restrictedMode, userAllianceId, bootstrapRole,
-       grantedScopes],
+       grantedScopes, config.openLoginRole],
     );
 
     const userId = rows[0].id;
@@ -684,9 +687,14 @@ authRouter.get('/me', async (req, res) => {
   let prefs = req.session.prefs;
   let role  = req.session.role ?? 'readonly';
   let shareSettings = false;
+  let firstSeenAt: string | null = null;
   {
-    const { rows } = await db.query<{ compact_mode: boolean; snap_to_grid: boolean; show_minimap: boolean; uniform_size: boolean; show_statics: boolean; easy_connect: boolean; connection_thickness: string; route_mode: string; ui_zoom: string; ui_settings: Record<string, unknown>; panel_order: string[]; role: string; share_settings: boolean | null }>(
-      `SELECT u.compact_mode, u.snap_to_grid, u.show_minimap, u.uniform_size, u.show_statics, u.easy_connect, u.connection_thickness, u.route_mode, u.ui_zoom, u.ui_settings, u.panel_order, u.role, o.share_settings
+    const { rows } = await db.query<{ compact_mode: boolean; snap_to_grid: boolean; show_minimap: boolean; uniform_size: boolean; show_statics: boolean; easy_connect: boolean; connection_thickness: string; route_mode: string; ui_zoom: string; ui_settings: Record<string, unknown>; panel_order: string[]; role: string; share_settings: boolean | null; first_seen: Date | null }>(
+      // first_seen: when the account's first character signed in, so the web
+      // app can offer its welcome tour to new pilots only (not to an alt added
+      // to an old account).
+      `SELECT u.compact_mode, u.snap_to_grid, u.show_minimap, u.uniform_size, u.show_statics, u.easy_connect, u.connection_thickness, u.route_mode, u.ui_zoom, u.ui_settings, u.panel_order, u.role, o.share_settings,
+              (SELECT MIN(x.created_at) FROM users x WHERE x.id = u.id OR (u.owner_id IS NOT NULL AND x.owner_id = u.owner_id)) AS first_seen
          FROM users u LEFT JOIN owners o ON o.id = u.owner_id WHERE u.id = $1`,
       [req.session.userId],
     );
@@ -705,6 +713,7 @@ authRouter.get('/me', async (req, res) => {
       panelOrder:  row?.panel_order  ?? ['notes', 'signatures'],
     };
     shareSettings = row?.share_settings ?? false;
+    firstSeenAt = row?.first_seen ? new Date(row.first_seen).toISOString() : null;
     if (!req.session.role) {
       role = (row?.role as 'alliance_admin' | 'admin' | 'full' | 'edit' | 'contributor' | 'readonly') ?? 'readonly';
       req.session.role = role;
@@ -789,6 +798,7 @@ authRouter.get('/me', async (req, res) => {
       characters,
       // The account's characters share one set of settings.
       shareSettings,
+      firstSeenAt,
       lastKnownSystem,
       corpMode:      config.corpMode,
       // How logins choose scopes ('all' = no picker), and which scope groups
@@ -922,6 +932,9 @@ authRouter.patch('/preferences', async (req, res) => {
 // shallow-merged into users.ui_settings via Postgres' `||` operator,
 // so unrelated keys are preserved. Allow-list keeps junk out.
 const SETTINGS_ALLOWLIST = new Set<string>([
+  // The welcome tour was finished or skipped: synced, so a new pilot isn't
+  // shown it again on their next device.
+  'nexum.tourSeen',
   // Activity charts: which are shown, and the order they read in.
   'nexum.activity.showJumps',
   'nexum.activity.showShipKills',
@@ -932,6 +945,13 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.activity.combined',
   'nexum.closestSystems.hiddenHome',
   'nexum.closestSystems.list',
+  // Useful Systems: the groups' order, which are open or hidden, the structure
+  // kind shown, and the pilot's own folders of systems.
+  'nexum.useful.order',
+  'nexum.useful.expanded',
+  'nexum.useful.hidden',
+  'nexum.useful.structureKind',
+  'nexum.useful.folders',
   'nexum.closestSystems.allMaps',
   'nexum.killboardIncludeNpc',
   'nexum.killboard.window',
@@ -1047,6 +1067,8 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.map.confirmKeyDelete',
   'nexum.ui.density',
   'nexum.toolbar.order',
+  // Which tab the toolbar's Useful Systems / Chain exits popover opens on.
+  'nexum.exitsMenu.tab',
   'nexum.minimap.position',
   'nexum.mapSidebar.openSection',
   'nexum.panelSideBySide',
@@ -1079,6 +1101,7 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.routePlanner.dangerWeight',
   'nexum.route.dangerWeight',
   'nexum.map.centerOnJump',
+  'nexum.map.followAnyJump',
   'nexum.map.centerOnSelect',
   'nexum.map.invertZoom',
   'nexum.map.showUndivedWh',

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { startTour } from '../../utils/tour';
 import { createPortal } from "react-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { TripwireImportModal } from "./TripwireImportModal";
@@ -30,7 +31,7 @@ import { useResettableState } from "../../hooks/useResettableState";
 import { DEFAULT_BOOKMARK_FORMAT, BOOKMARK_TOKENS, DEFAULT_SITE_BOOKMARK_FORMAT, SITE_BOOKMARK_TOKENS, K162_BOOKMARK_FORMAT_KEY } from "../../utils/signatureBookmark";
 import { COPY_BOOKMARK_ON_JUMP } from "../../hooks/whJumpConfirm";
 import { toBlob } from "html-to-image";
-import { saveFile } from "../../utils/saveFile";
+import { saveFile, toastSaved } from "../../utils/saveFile";
 import { CaretLeftIcon, CaretRightIcon, DiscordLogoIcon } from "../../icons";
 import { DISCORD_INVITE_URL } from "../../data/links";
 import { JumpRangePane } from "./JumpRangePane";
@@ -44,7 +45,8 @@ import { useAccountLocations } from "../../hooks/useAccountLocations";
 import { MergeMapModal } from "./MergeMapModal";
 import { CustomIntelBlock } from "./CustomIntelBlock";
 import { FlagPresetsBlock } from "./FlagPresetsBlock";
-import { PatchNotesModal } from "./PatchNotesModal";
+// Loaded when opened: it pulls in the markdown renderer.
+const PatchNotesModal = lazy(() => import("./PatchNotesModal").then((m) => ({ default: m.PatchNotesModal })));
 import { ContentFilterBlock } from "./ContentFilterBlock";
 import { useIsMapOwner } from "../../hooks/useIsMapOwner";
 import type { WormholeMap } from "../../types";
@@ -65,6 +67,7 @@ import { resolveColorHex } from '../../utils/cssVar';
 import { ThemePicker } from './ThemePicker';
 import { MapThemeField } from './MapThemeField';
 import { GateExpiryField } from './GateExpiryField';
+import { SigAgeField } from './SigAgeField';
 import { MAP_THEMES_KEY } from '../../utils/themes';
 import { AppearanceCode } from './AppearanceCode';
 import { SettingsTransfer } from './SettingsTransfer';
@@ -79,9 +82,12 @@ function SettingToggle({
   label,
   defaultOn = true,
   invert = false,
+  hint,
 }: {
   settingKey: string;
   label: string;
+  /** Shown on hover. */
+  hint?: string;
   defaultOn?: boolean;
   /** The setting stores the opposite of the box (a "skip" flag shown as
    *  "ask"). defaultOn is then the box's default, not the setting's. */
@@ -92,7 +98,7 @@ function SettingToggle({
   const value = (stored as unknown) === 'true' ? true : (stored as unknown) === 'false' ? false : !!stored;
   const enabled = invert ? !value : value;
   return (
-    <label className="map-sidebar__row map-sidebar__toggle-row">
+    <label className="map-sidebar__row map-sidebar__toggle-row" title={hint}>
       <span className="map-sidebar__label">{label}</span>
       <input
         type="checkbox"
@@ -1019,7 +1025,8 @@ export function MapSidebar() {
       if (!blob) throw new Error("empty image");
       const { map } = useMapStore.getState();
       const safeName = (map.name || "map").replace(/[^a-z0-9]/gi, "_");
-      await saveFile(`nexum_${safeName}_${new Date().toISOString().split("T")[0]}.png`, blob);
+      const name = `nexum_${safeName}_${new Date().toISOString().split("T")[0]}.png`;
+      toastSaved(name, await saveFile(name, blob));
     } catch (err) {
       toast.error(
         t("mapSidebar.exportFailed", { error: err instanceof Error ? err.message : String(err) }),
@@ -1049,7 +1056,8 @@ export function MapSidebar() {
   const [placement, setPlacement] = useUserSetting<string>("nexum.map.placement", "east");
   const [placementPattern, setPlacementPattern] = useUserSetting<string>(PLACEMENT_PATTERN_KEY, "clockwise");
   // The active map sets its own layout, which wins over these.
-  const mapSetsLayout = useMapStore((s) => !!s.map.placementPattern);
+  const mapLayoutPattern = useMapStore((s) => s.map.placementPattern || null);
+  const mapLayoutDirection = useMapStore((s) => s.map.placementDirection ?? "east");
   const [colorVision, setColorVision] = useUserSetting<string>("nexum.a11y.colorVision", "off");
   const [homeColor, setHomeColor] = useUserSetting<string>(HOME_COLOR_KEY, HOME_COLOR_DEFAULT);
   const [hereColor, setHereColor] = useUserSetting<string>(HERE_COLOR_KEY, HERE_COLOR_DEFAULT);
@@ -1141,7 +1149,9 @@ export function MapSidebar() {
         ? (err.body as { max?: unknown }).max : undefined;
       toast.error(typeof max === "number"
         ? t("mapSidebar.tidyLayoutTooLarge", { max })
-        : t("mapSidebar.tidyLayoutFailed"));
+        : err instanceof ApiError && err.code === "layout_busy"
+          ? t("mapSidebar.layoutBusy")
+          : t("mapSidebar.tidyLayoutFailed"));
     } finally {
       setTimeout(() => setTidyingLayout(false), 450);
     }
@@ -1165,7 +1175,9 @@ export function MapSidebar() {
         ? (err.body as { max?: unknown }).max : undefined;
       toast.error(typeof max === "number"
         ? t("mapSidebar.untangleLayoutTooLarge", { max })
-        : t("mapSidebar.untangleLayoutFailed"));
+        : err instanceof ApiError && err.code === "layout_busy"
+          ? t("mapSidebar.layoutBusy")
+          : t("mapSidebar.untangleLayoutFailed"));
     } finally {
       setTimeout(() => setUntangling(false), 450);
     }
@@ -1187,7 +1199,8 @@ export function MapSidebar() {
     try {
       const backup = await api<unknown>(`/api/maps/${map.id}/export`);
       const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
-      await saveFile(`${map.name.replace(/[^a-z0-9]/gi, "_")}.json`, blob);
+      const name = `${map.name.replace(/[^a-z0-9]/gi, "_")}.json`;
+      toastSaved(name, await saveFile(name, blob));
     } catch (err) {
       toast.error(t("mapSidebar.exportFailed", { error: err instanceof Error ? err.message : String(err) }));
     }
@@ -1449,12 +1462,19 @@ export function MapSidebar() {
           {/* This map's colours, for everyone on it: editors only. */}
           {canEditMapTheme && <MapThemeField />}
           {canEditMapTheme && <GateExpiryField />}
+          {canEditMapTheme && <SigAgeField />}
           {/* The map's own layout (for everyone on it): editors only. */}
           {!hideTopologyTools && <MapLayoutSettings />}
           <SettingToggle
             settingKey="nexum.map.centerOnJump"
             label={t("mapSidebar.centerOnJump")}
             defaultOn={true}
+          />
+          <SettingToggle
+            settingKey="nexum.map.followAnyJump"
+            label={t("mapSidebar.followAnyJump")}
+            hint={t("mapSidebar.followAnyJumpHint")}
+            defaultOn={false}
           />
           <SettingToggle
             settingKey="nexum.map.centerOnSelect"
@@ -2259,7 +2279,7 @@ export function MapSidebar() {
         }}
       />
 
-      {patchNotesOpen && <PatchNotesModal onClose={() => setPatchNotesOpen(false)} />}
+      {patchNotesOpen && <Suspense fallback={null}><PatchNotesModal onClose={() => setPatchNotesOpen(false)} /></Suspense>}
 
       {auditOpen && auditMapId && createPortal(
         <MapAuditModal mapId={auditMapId} mapName={auditMapName} onClose={() => setAuditOpen(false)} />,
@@ -2279,7 +2299,10 @@ export function MapSidebar() {
           <div className="settings-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="settings-modal__head">
               <h2 className="settings-modal__title">{t("mapSidebar.settings")}</h2>
-              <button type="button" className="icon-btn" onClick={() => setSettingsOpen(false)} title={t("actions.close")}>✕</button>
+              <span className="settings-modal__head-actions">
+                <button type="button" className="btn btn--ghost" onClick={startTour}>{t("tour.take")}</button>
+                <button type="button" className="icon-btn" onClick={() => setSettingsOpen(false)} title={t("actions.close")}>✕</button>
+              </span>
             </div>
 
             <div className="settings-modal__tabs">
@@ -2347,6 +2370,13 @@ export function MapSidebar() {
                       ]} />
                     </div>
                   )}
+                  {mapLayoutPattern && (
+                    <div className="map-sidebar__hint">
+                      {t("mapSidebar.placementOverridden", {
+                        layout: `${t(`mapSidebar.placementPatternOptions.${mapLayoutPattern}`)}, ${t(`mapSidebar.placementOptions.${mapLayoutDirection}`)}`,
+                      })}
+                    </div>
+                  )}
                   <div className="map-sidebar__row">
                     <label className="map-sidebar__label" htmlFor="placement-dir">{t("mapSidebar.placement")}</label>
                     <Select id="placement-dir" value={normalizePlacement(placement)} onChange={(v) => setPlacement(v)} options={[
@@ -2365,9 +2395,6 @@ export function MapSidebar() {
                   </div>
                   {normalizePlacementPattern(placementPattern) === "flower" && (
                     <div className="map-sidebar__hint">{t("mapSidebar.placementPatternFlowerHint")}</div>
-                  )}
-                  {mapSetsLayout && (
-                    <div className="map-sidebar__hint">{t("mapSidebar.placementOverridden")}</div>
                   )}
                 </>
               )}

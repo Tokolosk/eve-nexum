@@ -3,7 +3,7 @@ import { useStore } from '@xyflow/react';
 import { useMapStore } from '../store/mapStore';
 import { useUserSetting } from './useUserSetting';
 import {
-  ROUTE_LINKS_KEY, routeLinks, clearLinkRoutes, sidePoint, type RouteBox, type RouteLink, type Side,
+  ROUTE_LINKS_KEY, routeLinks, clearLinkRoutes, setDrawnLabelBoxes, pauseDrawnLabels, sidePoint, type RouteBox, type RouteLink, type Side,
 } from '../utils/linkRouting';
 
 /** How long the map has to sit still before links are routed again. */
@@ -23,16 +23,21 @@ function sideOf(list: Handles, handleId: string | null | undefined): Side | null
  * Mounted once (in MapCanvas). With "Route links around systems" on, routes
  * every link around the systems whenever the layout settles: a drop, a
  * redraw, a corpmate's move, a link added. Not while anything is mid-drag.
+ * With it off, the links' labels are still kept off each other.
  */
 export function useLinkRouting(): void {
   const [on] = useUserSetting<boolean>(ROUTE_LINKS_KEY, false);
   const nodes = useStore((s) => s.nodes);
   const nodeLookup = useStore((s) => s.nodeLookup);
   const connections = useMapStore((s) => s.map.connections);
+  // The locked sides as one string, so only a change to them routes again.
+  const lockedSides = useMapStore((s) => s.map.systems
+    .flatMap((sys) => (sys.lockedSides ?? []).map((side) => `${sys.id}:${side}`)).sort().join(','));
 
   useEffect(() => {
-    if (!on) { clearLinkRoutes(); return; }
-    if (nodes.some((n) => n.dragging)) return;
+    if (!on) clearLinkRoutes();
+    else setDrawnLabelBoxes(null);
+    if (nodes.some((n) => n.dragging)) { pauseDrawnLabels(); return; }
     let cancelled = false;
     const timer = setTimeout(() => {
       const boxes: RouteBox[] = [];
@@ -42,6 +47,8 @@ export function useLinkRouting(): void {
         const p = n.internals.positionAbsolute;
         boxes.push({ id: n.id, x: p.x, y: p.y, w, h });
       }
+      // Routing off: the links draw themselves, only their labels are placed.
+      if (!on) { setDrawnLabelBoxes(boxes); return; }
       // A handle sitting under another system (overlapping systems) can't be
       // reached without crossing that system, so that end is routed from the
       // uncovered side nearest the other end instead.
@@ -65,6 +72,7 @@ export function useLinkRouting(): void {
         a.overlapping = boxes.some((b) => b.id !== a.id
           && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
       }
+      const locks = new Set(lockedSides.split(','));
       const links: RouteLink[] = [];
       for (const c of connections) {
         const sb = nodeLookup.get(c.sourceId)?.internals.handleBounds;
@@ -76,6 +84,8 @@ export function useLinkRouting(): void {
           id: c.id, source: c.sourceId, target: c.targetId, sourceSide, targetSide,
           sourceRouteSide: routeSide(c.sourceId, sourceSide, c.targetId),
           targetRouteSide: routeSide(c.targetId, targetSide, c.sourceId),
+          sourceHeld: !!c.sourceHandleLocked || locks.has(`${c.sourceId}:${sourceSide}`),
+          targetHeld: !!c.targetHandleLocked || locks.has(`${c.targetId}:${targetSide}`),
         });
       }
       void routeLinks(boxes, links).catch((err) => {
@@ -83,7 +93,7 @@ export function useLinkRouting(): void {
       });
     }, SETTLE_MS);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [on, nodes, nodeLookup, connections]);
+  }, [on, nodes, nodeLookup, connections, lockedSides]);
 
-  useEffect(() => () => clearLinkRoutes(), []);
+  useEffect(() => () => { clearLinkRoutes(); setDrawnLabelBoxes(null); }, []);
 }

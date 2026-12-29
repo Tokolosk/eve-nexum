@@ -13,6 +13,7 @@ import { copyWhenFocused } from '../utils/copyWhenFocused';
 import { connectionForSig, effectiveWhSize } from '../utils/whState';
 import {
   chainNumberSettled, forwardChainLabel, withChain, settleChainNumber, parentLabel, isChildLabel,
+  noteChainWait,
 } from '../utils/chainNumber';
 
 export const COPY_BOOKMARK_ON_JUMP = 'nexum.sig.copyBookmarkOnJump';
@@ -100,7 +101,9 @@ export async function maybeConfirmWhJump(ctx: WhJumpContext): Promise<void> {
   // waiting for it goes ahead now.
   const settle = () => { if (ctx.toMapSystemId) settleChainNumber(ctx.toMapSystemId); };
   const asked = await confirmWhJump(ctx, settle).catch(() => false);
-  if (!asked) settle();
+  if (!asked) { settle(); return; }
+  // Still waiting on the answer: the arrival's pane can ask again ("?").
+  if (ctx.toMapSystemId) noteChainWait({ ...ctx, toMapSystemId: ctx.toMapSystemId });
 }
 
 // True when it filled a hole or asked the pilot which one; those settle the
@@ -180,9 +183,15 @@ async function confirmWhJump(ctx: WhJumpContext, settle: () => void): Promise<bo
       method: 'PATCH',
       body:   JSON.stringify(patch),
     }).catch(() => { /* best-effort; the user can still set it by hand */ })
-      // The hole jumped is known now: number the arrival (a reserved number
-      // is already taken by the write above).
-      .finally(() => { if (value === toName) settle(); });
+      .finally(() => {
+        // The pilot's own edits don't come back over the live feed, so a
+        // signature pane still showing the origin reloads to show the hole's
+        // leads-to (it used to need a click away and back).
+        useMapStore.getState().bumpSigRev(fromMapSystemId);
+        // The hole jumped is known now: number the arrival (a reserved number
+        // is already taken by the write above).
+        if (value === toName) settle();
+      });
     const updated = sigs.map((x) => (x.id === s.id ? { ...x, ...patch } : x));
     reevaluateConnectionsForSystem(fromMapSystemId, updated, oldSig, false, consumeStaged, s.id);
   };

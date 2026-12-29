@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { esiFetch } from '../utils/esi.js';
 import { decryptToken, encryptToken } from '../utils/tokenCrypto.js';
 import { createLogger } from '../utils/logger.js';
+import { adsOn, isCorpPayment, recordAdPayment, fillAdNames } from './corpAds.js';
 
 const log = createLogger('isk-donations');
 
@@ -66,6 +67,7 @@ async function readerRow(): Promise<ReaderRow | null> {
  */
 async function readerAccessToken(row: ReaderRow): Promise<string> {
   const res = await fetch(EVE_TOKEN_URL, {
+    signal: AbortSignal.timeout(15_000),
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -121,12 +123,32 @@ async function fetchPage(token: string, page: number): Promise<{ entries: Journa
  * NULL owner rather than dropped: it shows up for an admin to assign, and the
  * re-match pass below picks it up automatically if they link that character later.
  */
+/**
+ * A donation's Reason (the text box in EVE's Give ISK window) can say what it
+ * is for: "adFree" or "maps", any case, spaces, hyphens and punctuation
+ * ignored ("ad free", "Ad-Free!"). It wins over the account's Hide adverts
+ * switch. Deliberately not shown anywhere in nexum. Anything else: null.
+ */
+export function reasonPurpose(reason: string | undefined): 'adfree' | 'maps' | null {
+  const word = (reason ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  return word === 'adfree' ? 'adfree' : word === 'maps' || word === 'map' ? 'maps' : null;
+}
+
 export async function recordDonation(e: JournalEntry): Promise<void> {
+  // What it buys, with adverts on: the Reason's word if it has one
+  // (reasonPurpose), else the donor's account's switch when it arrives. With
+  // adverts off, or an unmatched donor and no word, it buys maps.
   await db.query(
-    `INSERT INTO isk_donations (journal_id, character_id, owner_id, amount, reason, occurred_at)
-     VALUES ($1, $2::int, (SELECT owner_id FROM users WHERE character_id = $2::int), $3, $4, $5)
+    `INSERT INTO isk_donations (journal_id, character_id, owner_id, amount, reason, occurred_at, purpose)
+     VALUES ($1, $2::int, (SELECT owner_id FROM users WHERE character_id = $2::int), $3, $4, $5,
+             CASE WHEN NOT $6::boolean THEN 'maps'
+                  WHEN $7::text IS NOT NULL THEN $7::text
+                  WHEN (SELECT o.donate_for FROM users u JOIN owners o ON o.id = u.owner_id
+                         WHERE u.character_id = $2::int) = 'adfree' THEN 'adfree'
+                  ELSE 'maps' END)
      ON CONFLICT (journal_id) DO NOTHING`,
-    [e.id, e.first_party_id ?? 0, e.amount ?? 0, (e.reason ?? '').slice(0, 500), e.date],
+    [e.id, e.first_party_id ?? 0, e.amount ?? 0, (e.reason ?? '').slice(0, 500), e.date, adsOn(),
+     reasonPurpose(e.reason)],
   );
 }
 
@@ -162,6 +184,12 @@ export async function pollDonations(): Promise<void> {
       const { entries, pages: total } = await fetchPage(token, page);
       pages = total;
       for (const e of entries) {
+        // A corp paying from its corp wallet buys adverts (services/corpAds.ts);
+        // only pilot donations count towards maps.
+        if (adsOn() && isCorpPayment(e)) {
+          if (new Date(e.date).getTime() >= cutoff) { await recordAdPayment(e); seen++; }
+          continue;
+        }
         if (e.ref_type !== 'player_donation') continue;
         if (e.second_party_id !== config.iskMaps.corpId) continue;   // paid out, not in
         if (!e.amount || e.amount <= 0) continue;
@@ -174,6 +202,7 @@ export async function pollDonations(): Promise<void> {
     } while (page <= pages);
 
     const rematched = await rematchOrphans();
+    if (adsOn()) await fillAdNames();
     await db.query(
       `UPDATE wallet_reader SET last_ok_at = NOW(), last_error = NULL WHERE character_id = $1`,
       [row.character_id],

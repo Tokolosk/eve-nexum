@@ -50,6 +50,7 @@
    side by side and overflowing. */
 .system-panel--float .conn-col { flex: 1 1 220px; }
 .system-panel--float .conn-col--roller  { flex-basis: 280px; }
+.system-panel--float .conn-col--rollplan { flex-basis: 280px; }
 .system-panel--float .conn-col--jumplog { flex-basis: 240px; max-width: none; }
 /* The docked bar caps the jump log's height so a busy hole doesn't grow the
    bar. A floating window is resized by hand and its body scrolls, so let the
@@ -535,7 +536,12 @@
 }
 
 /* Pass plan (RollPlanPanel): the fleet's ships, then one line per pass,
-   cold green and hot red, with the mass used after it. */
+   cold green and hot red, with the mass used after it. Its own card now, with
+   the same text as when it sat in the calculator's fold-out. */
+.roll-plan {
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--text-faint);
+}
 .roll-plan__ships {
   display: flex;
   flex-wrap: wrap;
@@ -576,7 +582,6 @@
   align-items: center;
   gap: var(--sp-4);
 }
-.roll-plan__line--done { opacity: 0.55; }
 .roll-plan__n { color: var(--text-faint); min-width: 1.4em; text-align: right; }
 .roll-plan__shipname { color: var(--text-subtle); }
 .roll-plan__heat {
@@ -592,15 +597,61 @@
 .roll-plan__heat--hot  { color: var(--danger);  border-left-color: var(--danger); }
 .roll-plan__heat:disabled { cursor: default; }
 .roll-plan__dir { color: var(--text-subtle); white-space: nowrap; }
-.roll-plan__after {
-  margin-left: auto;
-  border-left: 3px solid transparent;
-  padding-left: var(--sp-4);
-  color: var(--text-default);
+.roll-plan__hint,
+.roll-plan__range { color: var(--text-faint); margin: var(--sp-3) 0; }
+.roll-plan__range { color: var(--text-subtle); }
+.roll-plan__fit { display: flex; flex-direction: column; gap: var(--sp-4); margin: var(--sp-3) 0; }
+.roll-plan__fit textarea {
+  background: var(--surface-panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-bright);
+  padding: var(--sp-6) var(--sp-8);
+  outline: none;
+  font-family: monospace;
+  resize: vertical;
+
+  &:focus { border-color: var(--border-accent); }
 }
-.roll-plan__after--safe     { border-left-color: var(--success); }
-.roll-plan__after--risky    { border-left-color: var(--warning); }
-.roll-plan__after--collapse { border-left-color: var(--danger); }
+.roll-plan__wait { color: var(--warning); font-variant-numeric: tabular-nums; }
+.roll-plan__ship--finisher { border-style: dashed; }
+.roll-plan__fin {
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  padding: var(--sp-1) var(--sp-3);
+}
+.roll-plan__fin--on { color: var(--warning); border-color: var(--warning); }
+.roll-plan__next { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
+.roll-plan__states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0;
+  color: var(--text-subtle);
+}
+/* Hole states as the mass status colours: fresh green, reduced amber, crit
+   and closed red. */
+.roll-plan__state,
+.roll-plan__seen {
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: 3px;
+  background: var(--surface-panel);
+  color: var(--text-subtle);
+  padding: var(--sp-1) var(--sp-4);
+  white-space: nowrap;
+}
+.roll-plan__state { cursor: pointer; }
+.roll-plan__seen { margin-left: auto; }
+.roll-plan__state--fresh   { border-left-color: var(--success); }
+.roll-plan__state--reduced { border-left-color: var(--warning); }
+.roll-plan__state--crit,
+.roll-plan__state--closed  { border-left-color: var(--danger); }
+.roll-plan__state--on { color: var(--text-default); border-color: var(--text-subtle); }
 
 .field {
   display: flex;
@@ -611,6 +662,7 @@
 
   input[type='text'],
   input[type='number'],
+  input[type='url'],
   select,
   textarea {
     background: var(--surface-panel);
